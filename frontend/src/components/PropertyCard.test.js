@@ -1,4 +1,5 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { render as rtlRender, screen, fireEvent } from '@testing-library/react';
 import PropertyCard from './PropertyCard';
 
 const property = { L_Address: '123 Garden Lane', L_City: 'Irvine', L_State: 'CA', L_Zip: '92618', L_SystemPrice: 850000, L_Keyword2: 3, LM_Dec_3: 2.5, LM_Int2_3: 1800, L_Photos: '["https://example.com/home.jpg"]' };
@@ -22,3 +23,5 @@ test('handles absent numeric fields and zero prices', () => {
   expect(screen.getByText('Price upon request')).toBeInTheDocument();
   expect(screen.getAllByText('—')).toHaveLength(3);
 });
+
+function render(ui) { return rtlRender(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{ui}</MemoryRouter>); }

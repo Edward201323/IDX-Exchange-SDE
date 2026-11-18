@@ -38,11 +38,24 @@ export async function fetchProperties(params = {}, options = {}) {
   return data;
 }
 
-export async function fetchPropertyDetail(id, options = {}) {
+function validateListingId(id) {
   // Keep IDs as strings so leading zeros survive the request.
   if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,255}$/.test(id)) {
     throw new Error('Listing ID must contain 1–255 letters, digits, underscores, or hyphens');
   }
+}
+
+export async function fetchOpenHouses(id, options = {}) {
+  validateListingId(id);
+  const data = await requestJson(`/api/properties/${encodeURIComponent(id)}/openhouses`, options, 'open houses');
+  if (!Array.isArray(data) || data.some(event => !event || typeof event !== 'object' || Array.isArray(event))) {
+    throw new Error('The property service returned an invalid response.');
+  }
+  return data;
+}
+
+export async function fetchPropertyDetail(id, options = {}) {
+  validateListingId(id);
   const data = await requestJson(`/api/properties/${encodeURIComponent(id)}`, options, 'property details');
   if (!data || typeof data !== 'object' || Array.isArray(data) ||
       typeof data.L_ListingID !== 'string' || !/^[A-Za-z0-9_-]{1,255}$/.test(data.L_ListingID)) {

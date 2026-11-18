@@ -47,7 +47,6 @@ export default function ListingsPage() {
   return (
     <>
       <a className="skip-link" href="#listings">Skip to listings</a>
-      <header className="site-header"><a className="brand" href="/" aria-label="IDX Exchange home"><span className="brand-mark" aria-hidden="true">⌂</span>IDX<span>Exchange</span></a><span className="header-label">A place to begin.</span></header>
       <main>
         <section className="intro"><p className="eyebrow">THE NEXT CHAPTER STARTS HERE</p><h1>Find a place.<br /><em>Make it yours.</em></h1><p>Explore homes, narrow your search, and find room<br className="desktop-break" /> for whatever comes next.</p></section>
         <PropertyFilters onSearch={searchFor} onClear={() => searchFor({})} />

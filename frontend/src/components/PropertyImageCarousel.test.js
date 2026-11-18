@@ -1,6 +1,12 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+
 import PropertyImageCarousel from './PropertyImageCarousel';
 import PropertyCard from './PropertyCard';
+
+function Router({ children }) { return <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{children}</MemoryRouter>; }
+function render(ui) { return rtlRender(ui, { wrapper: Router }); }
+
 
 const photos = '["https://example.com/one.jpg","https://example.com/two.jpg","https://example.com/three.jpg"]';
 test('cycles both ways, updates counter, and prevents parent navigation', () => {

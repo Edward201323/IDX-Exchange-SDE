@@ -1,8 +1,47 @@
-# IDX Exchange — Week 7 + Week 8 Checkpoints
+# IDX Exchange — Week 9 Implementation
 
-The backend is implemented through Week 4 and the React frontend through Week 7, with the listing-card photo carousel and property-detail API client from Week 8. MySQL runs in Docker on port 3306, Express runs locally on port 5000, and React runs on port 3000.
+Property search, pagination, property details, galleries, open houses, and the Week 9 Favorites feature are implemented. Google Maps Embed is wired up but still needs a browser API key and a live map check. MySQL runs in Docker on port 3306, Express locally on port 5000, and React on port 3000.
 
-## Current checkpoint: November 10, 2026
+## Current checkpoint: November 18, 2026
+
+The existing assumed schedule puts Week 9 on November 16–22, with the upcoming deadline Sunday, November 22. The guide provides week numbers only; Aidan has not confirmed this calendar deadline. This checkpoint finishes the remaining Week 8 code and implements Week 9 Option 2 (Favorites).
+
+### Implemented
+
+- React Router: `/` for listings, `/property/:id` for details, `/favorites` for saved homes, and a helpful unknown-route page.
+- Clickable cards with separate carousel and heart controls. Carousel arrows and hearts do not navigate.
+- Property detail: price, address, beds, baths, square footage, year built, lot acreage, description, loading/error/retry states, and a return link. Route changes cancel pending requests.
+- Gallery: scrollable thumbnails, full-screen lightbox, previous/next controls, arrow keys, Escape, click-outside dismissal, focus trapping and restoration, and missing/broken-photo fallbacks.
+- Open houses: dates, local times, remarks extracted defensively from `all_data`, empty schedule, and independent API-error feedback.
+- Map: Google Maps Embed iframe with coordinate validation, missing-key fallback, and a Get Directions link. **Live embedded-map verification remains pending a key.**
+- Favorites: `useFavorites` custom hook with shared context, localStorage persistence, heart states, header count, saved-home view, immediate removal, cross-tab updates, and graceful storage-error feedback. Saved cards are snapshots; opening a detail requests current data.
+- React error boundary with retry and return-to-listings recovery. Request duration logging already met Week 9 and remains in place.
+- [Performance notes](docs/week-9-performance.md) explain every EXPLAIN column, the existing composite index improvement, and the fresh six-filter query plan.
+
+### Verified
+
+- All **101 frontend tests** and **133 backend tests** passed, including actual MySQL fixtures.
+- `CI=true npm run build --prefix frontend` passed with no build/lint warnings.
+- Chrome with real data: 55,212 listing count, carousel/heart click isolation, detail navigation, lightbox keyboard handling, back link, favorite persistence/removal, invalid-listing error, and API-error retry.
+- Desktop and 390px mobile layouts checked; no horizontal overflow, browser JavaScript exceptions, or browser console warnings in the tested flow.
+- Database still contains **55,212 properties and 13,433 open houses**. The six-filter page and count queries choose `idx_L_Zip`; [captured EXPLAIN report](docs/week-9-query-plan.json).
+- The CRA development server prints upstream webpack middleware deprecation notices in the terminal. These are separate from browser warnings and do not appear in the production build. The dependency installation reported 32 audit findings; dependency remediation is outside this checkpoint.
+
+### Map setup still required
+
+1. Create a Google Cloud API key with **Maps Embed API** enabled. Restrict the key to that API and the website `http://localhost:3000/*` (add the exact loopback address too if you use it).
+2. Copy `frontend/.env.example` to `frontend/.env` and fill in `REACT_APP_GOOGLE_MAPS_API_KEY` locally. Environment files are ignored by Git; the example contains no key.
+3. Restart React, open a property with valid coordinates, and verify the embedded map and directions. Browser Maps keys are visible in the built app, so website/API restrictions matter.
+
+See Google's [Embed setup](https://developers.google.com/maps/documentation/embed/quickstart) and [key restrictions](https://developers.google.com/maps/api-security-best-practices).
+
+### Checkpoint demo
+
+Search for a city, paginate, open a property, select a thumbnail, open the lightbox, use arrow keys and Escape, inspect details/open houses, then return to listings. Save a home, open Favorites, refresh, and remove it. Explain the context/custom hook, JSON parsing, cancelled requests, and the query-plan notes. Complete the map setup above before claiming every Week 8 acceptance criterion is met.
+
+Supervisor walkthroughs and explaining your own code remain personal checkpoints. Week 10 Git workflow/organization, Week 11 coverage/documentation, and the Week 12 final presentation are later milestones. Fresh MLS tables are requested from Aidan before the final presentation; the existing data was not replaced.
+
+## Previous checkpoint: November 10, 2026
 
 Added the frontend `fetchPropertyDetail(id, { signal })` API function as a small Week 8 checkpoint, estimated at less than one fifth of the week's work.
 
@@ -74,7 +113,7 @@ npm ci --prefix frontend
 npm start --prefix frontend
 ```
 
-Open <http://localhost:3000>. The page displays 20 matching listings per page with pagination controls and card photo carousels. Property-detail navigation comes in the next Week 8 checkpoint. Photos depend on the supplied MLS URLs; expired URLs show a placeholder. Fonts use Google Fonts with local fallbacks.
+Open <http://localhost:3000>. The page displays 20 matching listings per page with pagination, photo carousels, favorites, and clickable property details. Photos depend on the supplied MLS URLs; expired URLs show a placeholder. Fonts use Google Fonts with local fallbacks.
 
 ```bash
 # Noninteractive frontend tests

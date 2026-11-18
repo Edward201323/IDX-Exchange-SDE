@@ -1,4 +1,5 @@
-import { act, render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { act, render as rtlRender, screen, fireEvent } from '@testing-library/react';
 import ListingsPage from './ListingsPage';
 import { fetchProperties } from '../api/client';
 
@@ -127,3 +128,5 @@ test('recovers to the last page when the total shrinks', async () => {
   expect(fetchProperties).toHaveBeenLastCalledWith({ limit: 20, offset: 0 }, expect.any(Object));
   expect(screen.queryByRole('navigation', { name: 'Property pages' })).not.toBeInTheDocument();
 });
+
+function render(ui) { return rtlRender(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{ui}</MemoryRouter>); }
