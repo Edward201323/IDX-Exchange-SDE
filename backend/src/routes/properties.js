@@ -1,7 +1,7 @@
 // Routes mounted at /api/properties: paginated search, single-listing detail,
 // and a listing's open houses. Every route takes the listing's L_ListingID.
 const express = require('express');
-const { parseSearch, buildWhere, ValidationError } = require('../search');
+const { parseSearch, buildWhere, buildOrderBy, ValidationError } = require('../search');
 
 module.exports = function propertiesRoute(db) {
   const router = express.Router();
@@ -16,13 +16,13 @@ module.exports = function propertiesRoute(db) {
   // GET /api/properties: filtered, paginated search returning { total, limit, offset, results }.
   router.get('/', async (req, res, next) => {
     try {
-      const { filters, limit, offset } = parseSearch(req.query);
+      const { filters, sort, limit, offset } = parseSearch(req.query);
       const { sql, values } = buildWhere(filters);
       const [[{ total }]] = await db.execute(`SELECT COUNT(*) AS total FROM rets_property${sql}`, values);
       // Separate arrays prevent pagination parameters from corrupting count/filter bindings.
       // Decimal strings avoid mysql2 encoding JS pagination numbers as DOUBLE.
       const [results] = await db.execute(
-        `SELECT * FROM rets_property${sql} ORDER BY id ASC LIMIT ? OFFSET ?`,
+        `SELECT * FROM rets_property${sql} ORDER BY ${buildOrderBy(sort)} LIMIT ? OFFSET ?`,
         [...values, String(limit), String(offset)],
       );
       res.json({ total: Number(total), limit, offset, results });

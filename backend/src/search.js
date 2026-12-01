@@ -1,6 +1,15 @@
 // Search helpers for GET /api/properties: parseSearch validates the query string,
 // and buildWhere turns the validated filters into a parameterized WHERE clause.
-const allowed = new Set(['city', 'zipcode', 'minPrice', 'maxPrice', 'beds', 'baths', 'limit', 'offset']);
+const allowed = new Set(['city', 'zipcode', 'minPrice', 'maxPrice', 'beds', 'baths', 'limit', 'offset', 'sortBy', 'sortOrder']);
+
+// Public sort keys mapped to real rets_property columns (not RESO names).
+// ORDER BY clauses are built only from these values, never from user input.
+const sortColumns = {
+  price: 'L_SystemPrice',
+  date: 'ListingContractDate',
+  sqft: 'LM_Int2_3',
+  beds: 'L_Keyword2',
+};
 
 // Thrown for bad client input; the error handler in app.js turns it into a 400.
 class ValidationError extends Error {
@@ -51,8 +60,19 @@ function parseSearch(query) {
   if (filters.minPrice !== undefined && filters.maxPrice !== undefined && filters.minPrice > filters.maxPrice) {
     throw new ValidationError('minPrice must not exceed maxPrice');
   }
+  let sort;
+  if (input.sortBy !== undefined) {
+    const column = sortColumns[input.sortBy];
+    if (!column) throw new ValidationError(`sortBy must be one of: ${Object.keys(sortColumns).join(', ')}`);
+    const direction = input.sortOrder === undefined ? 'asc' : input.sortOrder;
+    if (direction !== 'asc' && direction !== 'desc') throw new ValidationError('sortOrder must be asc or desc');
+    sort = { column, direction: direction.toUpperCase() };
+  } else if (input.sortOrder !== undefined) {
+    throw new ValidationError('sortOrder requires sortBy');
+  }
   return {
     filters,
+    sort,
     limit: numeric('limit', 20, 100, 0, 1),
     offset: numeric('offset', 0, 2147483647),
   };
@@ -80,4 +100,9 @@ function buildWhere(filters) {
   return { sql: conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '', values };
 }
 
-module.exports = { parseSearch, buildWhere, ValidationError };
+// Column and direction come from the fixed whitelist above; id breaks ties deterministically.
+function buildOrderBy(sort) {
+  return sort ? `${sort.column} ${sort.direction}, id ASC` : 'id ASC';
+}
+
+module.exports = { parseSearch, buildWhere, buildOrderBy, ValidationError };
