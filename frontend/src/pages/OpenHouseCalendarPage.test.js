@@ -1,3 +1,6 @@
+/* eslint-disable testing-library/no-node-access --
+   Day cells are found via their date number's enclosing <td>; the cells carry no
+   distinguishing accessible name, so closest('td') is the reliable lookup. */
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
 import { render as rtlRender, screen, fireEvent, within } from '@testing-library/react';
 import OpenHouseCalendarPage from './OpenHouseCalendarPage';
