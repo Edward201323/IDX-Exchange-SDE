@@ -4,7 +4,7 @@ const pool = require('./db');
 const createApp = require('./app');
 
 const server = createApp(pool).listen(port, '127.0.0.1', () => {
-  console.log(`IDX API listening at http://localhost:${port}`);
+  console.info(`IDX API listening at http://localhost:${port}`);
 });
 server.on('error', async (error) => {
   console.error('Server failed:', error.code);

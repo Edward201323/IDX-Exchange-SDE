@@ -41,9 +41,8 @@ test('page windows never duplicate endpoints or hide a single missing page', () 
       expect(numbers[numbers.length - 1]).toBe(total);
       expect(numbers).toContain(current);
       expect(numbers).toEqual([...numbers].sort((a, b) => a - b));
-      pages.forEach((page, index) => {
-        if (typeof page === 'string') expect(pages[index + 1] - pages[index - 1]).toBeGreaterThan(2);
-      });
+      const ellipsisGaps = pages.flatMap((page, index) => (typeof page === 'string' ? [pages[index + 1] - pages[index - 1]] : []));
+      ellipsisGaps.forEach(gap => expect(gap).toBeGreaterThan(2));
     }
   }
 });
