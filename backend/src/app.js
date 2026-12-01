@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const propertiesRoute = require('./routes/properties');
 const openHousesRoute = require('./routes/openhouses');
+const naturalSearchRoute = require('./routes/natural');
 const { corsOrigin } = require('./config');
 const { ValidationError } = require('./search');
 
@@ -36,6 +37,7 @@ module.exports = function createApp(db, logger = console) {
   });
   app.use('/api/properties', propertiesRoute(db));
   app.use('/api/openhouses', openHousesRoute(db));
+  app.use('/api/search', naturalSearchRoute(db, logger));
   app.use((_req, res) => res.status(404).json({ error: 'Route not found' }));
   // Central error handler: bad input becomes a 400; anything else is a generic 500 that hides DB details.
   app.use((error, _req, res, _next) => {

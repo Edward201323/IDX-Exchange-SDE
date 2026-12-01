@@ -1,6 +1,6 @@
 // Search helpers for GET /api/properties: parseSearch validates the query string,
 // and buildWhere turns the validated filters into a parameterized WHERE clause.
-const allowed = new Set(['city', 'zipcode', 'minPrice', 'maxPrice', 'beds', 'baths', 'limit', 'offset', 'sortBy', 'sortOrder']);
+const allowed = new Set(['city', 'zipcode', 'minPrice', 'maxPrice', 'beds', 'baths', 'minYearBuilt', 'maxYearBuilt', 'limit', 'offset', 'sortBy', 'sortOrder']);
 
 // Public sort keys mapped to real rets_property columns (not RESO names).
 // ORDER BY clauses are built only from these values, never from user input.
@@ -60,6 +60,11 @@ function parseSearch(query) {
   if (filters.minPrice !== undefined && filters.maxPrice !== undefined && filters.minPrice > filters.maxPrice) {
     throw new ValidationError('minPrice must not exceed maxPrice');
   }
+  filters.minYearBuilt = numeric('minYearBuilt', undefined, 9999);
+  filters.maxYearBuilt = numeric('maxYearBuilt', undefined, 9999);
+  if (filters.minYearBuilt !== undefined && filters.maxYearBuilt !== undefined && filters.minYearBuilt > filters.maxYearBuilt) {
+    throw new ValidationError('minYearBuilt must not exceed maxYearBuilt');
+  }
   let sort;
   if (input.sortBy !== undefined) {
     const column = sortColumns[input.sortBy];
@@ -90,6 +95,8 @@ function buildWhere(filters) {
     ['maxPrice', 'L_SystemPrice <= ?'],
     ['beds', 'L_Keyword2 >= ?'],
     ['baths', 'LM_Dec_3 >= ?'],
+    ['minYearBuilt', 'YearBuilt >= ?'],
+    ['maxYearBuilt', 'YearBuilt <= ?'],
   ];
   for (const [name, condition] of columns) {
     if (filters[name] !== undefined) {

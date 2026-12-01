@@ -4,11 +4,15 @@ export function cleanFilters(params = {}) {
     .map(([key, value]) => [key, String(value).trim()]));
 }
 
-async function requestJson(url, { signal } = {}, resource = 'properties') {
+async function requestJson(url, { signal, method = 'GET', body } = {}, resource = 'properties') {
   let response;
   try {
     response = await fetch(url, {
-      signal, headers: { Accept: 'application/json' },
+      signal,
+      headers: { Accept: 'application/json', ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+      // Spread conditionally so existing GET requests keep their exact options shape.
+      ...(method !== 'GET' && { method }),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
     });
   } catch (error) {
     if (error.name === 'AbortError') throw error;
@@ -33,6 +37,18 @@ export async function fetchProperties(params = {}, options = {}) {
   const query = new URLSearchParams(cleanFilters(params)).toString();
   const data = await requestJson(`/api/properties${query ? `?${query}` : ''}`, options);
   if (!Array.isArray(data?.results) || !Number.isInteger(data.total) || data.total < 0) {
+    throw new Error('The property service returned an invalid response.');
+  }
+  return data;
+}
+
+export async function fetchNaturalSearch(query, options = {}) {
+  if (typeof query !== 'string' || !query.trim()) {
+    throw new Error('Describe the home you are looking for first.');
+  }
+  const data = await requestJson('/api/search/natural', { ...options, method: 'POST', body: { query: query.trim() } }, 'smart search results');
+  if (!Array.isArray(data?.results) || !Number.isInteger(data.total) || data.total < 0 ||
+      !data.interpreted || typeof data.interpreted !== 'object' || Array.isArray(data.interpreted)) {
     throw new Error('The property service returned an invalid response.');
   }
   return data;
