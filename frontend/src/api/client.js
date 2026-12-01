@@ -54,6 +54,21 @@ export async function fetchOpenHouses(id, options = {}) {
   return data;
 }
 
+export async function fetchOpenHousesInRange(startDate, endDate, options = {}) {
+  // The calendar always sends a concrete range; reject bad arguments before the request.
+  for (const value of [startDate, endDate]) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      throw new Error('Dates must use the YYYY-MM-DD format');
+    }
+  }
+  const query = new URLSearchParams({ startDate, endDate }).toString();
+  const data = await requestJson(`/api/openhouses?${query}`, options, 'open houses');
+  if (!Array.isArray(data) || data.some(event => !event || typeof event !== 'object' || Array.isArray(event))) {
+    throw new Error('The property service returned an invalid response.');
+  }
+  return data;
+}
+
 export async function fetchPropertyDetail(id, options = {}) {
   validateListingId(id);
   const data = await requestJson(`/api/properties/${encodeURIComponent(id)}`, options, 'property details');
