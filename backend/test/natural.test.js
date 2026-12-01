@@ -20,6 +20,8 @@ function claudeReturns(extracted) {
 
 beforeEach(() => {
   process.env.ANTHROPIC_API_KEY = 'test-key';
+  // backend/.env may override the model locally; the default-model assertion must not see it.
+  delete process.env.ANTHROPIC_MODEL;
   db = { execute: jest.fn() };
   logger = { info: jest.fn(), error: jest.fn() };
   app = createApp(db, logger);
