@@ -14,19 +14,23 @@
     "test:integration": "RUN_MYSQL_TESTS=1 jest --runInBand test/mysql.test.js",
     "db:indexes": "node scripts/indexes.js",
     "db:benchmark": "node scripts/benchmark.js",
-    "db:verify": "node scripts/verify-db.js"
+    "db:verify": "node scripts/verify-db.js",
+    "lint": "eslint src test scripts"
   },
   "jest": {
     "testEnvironment": "node",
     "clearMocks": true
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.7",
     "express": "^5.3.0",
     "mysql2": "^3.24.5"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
     "jest": "^30.5.2",
     "nodemon": "^3.1.14",
     "supertest": "^7.3.1"

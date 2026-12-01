@@ -15,3 +15,6 @@ build/
 # OS / editor
 .DS_Store
 .vscode/
+
+# Claude Code agent worktrees
+.claude/worktrees/
