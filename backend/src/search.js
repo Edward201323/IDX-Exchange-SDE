@@ -1,6 +1,6 @@
 // Search helpers for GET /api/properties: parseSearch validates the query string,
 // and buildWhere turns the validated filters into a parameterized WHERE clause.
-const allowed = new Set(['city', 'zipcode', 'minPrice', 'maxPrice', 'beds', 'baths', 'limit', 'offset']);
+const allowed = new Set(['city', 'zipcode', 'minPrice', 'maxPrice', 'beds', 'baths', 'minYearBuilt', 'maxYearBuilt', 'limit', 'offset']);
 
 // Thrown for bad client input; the error handler in app.js turns it into a 400.
 class ValidationError extends Error {
@@ -51,6 +51,11 @@ function parseSearch(query) {
   if (filters.minPrice !== undefined && filters.maxPrice !== undefined && filters.minPrice > filters.maxPrice) {
     throw new ValidationError('minPrice must not exceed maxPrice');
   }
+  filters.minYearBuilt = numeric('minYearBuilt', undefined, 9999);
+  filters.maxYearBuilt = numeric('maxYearBuilt', undefined, 9999);
+  if (filters.minYearBuilt !== undefined && filters.maxYearBuilt !== undefined && filters.minYearBuilt > filters.maxYearBuilt) {
+    throw new ValidationError('minYearBuilt must not exceed maxYearBuilt');
+  }
   return {
     filters,
     limit: numeric('limit', 20, 100, 0, 1),
@@ -70,6 +75,8 @@ function buildWhere(filters) {
     ['maxPrice', 'L_SystemPrice <= ?'],
     ['beds', 'L_Keyword2 >= ?'],
     ['baths', 'LM_Dec_3 >= ?'],
+    ['minYearBuilt', 'YearBuilt >= ?'],
+    ['maxYearBuilt', 'YearBuilt <= ?'],
   ];
   for (const [name, condition] of columns) {
     if (filters[name] !== undefined) {
