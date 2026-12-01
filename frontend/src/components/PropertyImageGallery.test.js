@@ -34,6 +34,8 @@ test('single photo, failed image, and click-outside close', () => {
   expect(within(dialog).getByText('Photo unavailable')).toBeInTheDocument();
   fireEvent.click(dialog);
   expect(dialog).toBeInTheDocument();
+  // The click-outside target is the backdrop node, which exposes no accessible role.
+  // eslint-disable-next-line testing-library/no-node-access
   fireEvent.click(dialog.parentElement);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

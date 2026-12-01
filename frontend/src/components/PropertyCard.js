@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import PropertyImageCarousel from './PropertyImageCarousel';
 import { Link } from 'react-router-dom';
 import useFavorites from '../hooks/useFavorites';
@@ -25,3 +26,19 @@ export default function PropertyCard({ property }) {
     </article>
   );
 }
+
+// Legacy RETS rows leave most fields nullable; only the listing ID is guaranteed.
+PropertyCard.propTypes = {
+  property: PropTypes.shape({
+    L_ListingID: PropTypes.string.isRequired,
+    L_Address: PropTypes.string,
+    L_City: PropTypes.string,
+    L_State: PropTypes.string,
+    L_Zip: PropTypes.string,
+    L_SystemPrice: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    L_Keyword2: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    LM_Dec_3: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    LM_Int2_3: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    L_Photos: PropTypes.oneOfType([PropTypes.string, PropTypes.array]),
+  }).isRequired,
+};
