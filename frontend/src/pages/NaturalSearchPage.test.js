@@ -7,7 +7,7 @@ import { fetchNaturalSearch } from '../api/client';
 jest.mock('../api/client', () => ({ ...jest.requireActual('../api/client'), fetchNaturalSearch: jest.fn() }));
 
 function render() {
-  return rtlRender(<MemoryRouter><FavoritesProvider><NaturalSearchPage /></FavoritesProvider></MemoryRouter>);
+  return rtlRender(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><FavoritesProvider><NaturalSearchPage /></FavoritesProvider></MemoryRouter>);
 }
 function submit(text) {
   fireEvent.change(screen.getByLabelText('Describe it'), { target: { value: text } });

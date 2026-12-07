@@ -17,7 +17,7 @@ Flow, in order:
 3. **Paginate** — jump a few pages; call out the ellipsis logic and scroll-to-top.
 4. **Detail page** — click a card; show price/stats/description, the photo gallery (thumbnails → lightbox → arrow keys → Escape), the embedded map, Get Directions, and the open house schedule with remarks.
 5. **Favorites** — heart a couple of listings, open Favorites, refresh the browser to show persistence, unfavorite one.
-6. **Open house calendar** — open the calendar page, move between months, click an event through to its property.
+6. **Open house calendar** — open the calendar page, move between months, use "+N more" on a busy day to open its paged day list, click an event through to its property.
 7. **Natural language search** — type "3 bed 2 bath in Irvine under $900k". Show the interpreted-filters line, then a vague query ("somewhere nice") to show the graceful no-filters message. Show a recent-search chip re-running a query.
 8. **Error handling** — stop the backend (`Ctrl+C` on the Express process) mid-demo, trigger a search, show the friendly error + retry; restart and retry succeeds.
 

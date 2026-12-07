@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchNaturalSearch } from '../api/client';
 import PropertyCard from '../components/PropertyCard';
+import { propertyKey } from '../utils/property';
 
 export const RECENT_SEARCHES_KEY = 'idx-exchange:natural-searches:v1';
 const MAX_RECENT = 5;
@@ -106,7 +107,7 @@ export default function NaturalSearchPage() {
         {state.status === 'error' && <div className="empty-state" role="alert"><h3>Smart search is unavailable.</h3><p>{state.error}</p><button className="primary-button" onClick={() => search(submitted.text)}>Try again</button></div>}
         {state.status === 'success' && state.message && <div className="empty-state"><h3>We need a little more to go on.</h3><p>{state.message}</p></div>}
         {state.status === 'success' && !state.message && (state.results.length
-          ? <><p className="natural-count" role="note">Showing {state.results.length.toLocaleString('en-US')} of {state.total.toLocaleString('en-US')} matching properties</p><div className="property-grid">{state.results.map(property => <PropertyCard key={property.L_ListingID} property={property} />)}</div></>
+          ? <><p className="natural-count" role="note">Showing {state.results.length.toLocaleString('en-US')} of {state.total.toLocaleString('en-US')} matching properties</p><div className="property-grid">{state.results.map(property => <PropertyCard key={propertyKey(property)} property={property} />)}</div></>
           : <div className="empty-state"><h3>No properties matched.</h3><p>Try a different city or loosen the price range.</p></div>)}
       </section>
     </main>

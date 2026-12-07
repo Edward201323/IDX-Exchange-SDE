@@ -8,9 +8,9 @@ async function main() {
   for (const table of ['rets_property', 'rets_openhouse']) {
     const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM ${table}`);
     assert(Number(total) > 0, `${table} must contain data`);
-    console.log(`${table}: ${total} rows`);
+    console.info(`${table}: ${total} rows`);
     const [columns] = await pool.query(`DESCRIBE ${table}`);
-    console.log(`${table}: ${columns.length} columns`);
+    console.info(`${table}: ${columns.length} columns`);
   }
   const app = createApp(pool);
   const server = app.listen(0, '127.0.0.1');
@@ -39,7 +39,7 @@ async function main() {
     }
     const [plan] = await pool.execute("EXPLAIN SELECT COUNT(*) FROM rets_property WHERE LOWER(TRIM(L_City)) = ? AND L_SystemPrice >= ?", ['irvine', 300000]);
     assert(plan.some(row => row.key === 'idx_search_city_price'), 'City/price query should use its index');
-    console.log(`Live API checks passed; Irvine + minPrice + beds matches ${filtered.total} listings.`);
+    console.info(`Live API checks passed; Irvine + minPrice + beds matches ${filtered.total} listings.`);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
