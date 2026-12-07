@@ -2,7 +2,9 @@
 
 A Zillow/Redfin-style property search experience backed by real MLS data: a searchable, filterable, sortable listings grid with pagination; property detail pages with photo galleries, an embedded map, and open house schedules; persistent favorites; an open house calendar; and a Claude-powered natural language search. Built for the IDX Exchange SDE internship (all 12 weeks, including every Week 9 advanced option and the bonus material).
 
-> Screenshot: run the app (below) and visit `http://localhost:3000`. Add a screenshot here before the final presentation.
+![Listings page with filters, sort control, and the property grid](docs/screenshots/listings.jpg)
+
+![Property detail page with the photo gallery, property facts, and embedded map](docs/screenshots/property-detail.jpg)
 
 ## Tech stack
 
@@ -12,7 +14,7 @@ A Zillow/Redfin-style property search experience backed by real MLS data: a sear
 | Backend | Node.js + Express | Node ≥22 (tested on v22.23.2), Express ^5.3.0 |
 | Database | MySQL 8 in Docker | mysql2 ^3.24.5 driver |
 | AI | Anthropic Claude API | @anthropic-ai/sdk ^1.15.0, model `claude-sonnet-5` |
-| Testing | Jest, Supertest, React Testing Library | backend 181 tests, frontend 141 tests |
+| Testing | Jest, Supertest, React Testing Library | backend 182 tests, frontend 145 tests |
 
 Data flow: **React (port 3000) → CRA dev proxy → Express API (port 5000) → MySQL (port 3306)**. React never connects to MySQL directly.
 
@@ -88,7 +90,7 @@ Full property row for a listing ID, or `404 {"error":"Property not found"}`. Mal
 Array of the listing's open house events ordered by date and start time (empty array is a valid result). 404 if the listing doesn't exist.
 
 ### `GET /api/openhouses?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`
-Open house events across all listings in the inclusive range (max 62 days), each joined with the listing's address/city/state/price for display. Dates are validated as real calendar dates; `startDate` after `endDate` is a 400; a range with no events returns `[]`.
+Open house events across all listings in the inclusive range (max 62 days), each joined with the listing's address/city/state/price for display. Dates are validated as real calendar dates; `startDate` after `endDate` is a 400; a range with no events returns `[]`. Each event is returned once, even for the few listings the export stores twice.
 
 ```
 GET /api/openhouses?startDate=2026-12-01&endDate=2026-12-31
@@ -136,10 +138,11 @@ Routes: `/` listings, `/property/:id` detail, `/favorites`, `/openhouses` calend
 
 ## Known issues & future improvements
 
-- **Data quality (inherited, handled defensively):** `L_Photos` is not always valid JSON; prices/beds/baths can be null; lat/lng can be missing (map renders conditionally); city casing is inconsistent (all queries normalize); `OpenHouseRemarks` lives inside the `all_data` JSON blob; photo URLs expire over time — request fresh tables before the final presentation (see [docs/week-12-presentation.md](docs/week-12-presentation.md)).
+- **Data quality (inherited, handled defensively):** `L_Photos` is not always valid JSON; prices/beds/baths can be null; lat/lng can be missing (map renders conditionally); city casing is inconsistent (all queries normalize); `OpenHouseRemarks` lives inside the `all_data` JSON blob; photo URLs expire over time — request fresh tables before the final presentation (see [docs/week-12-presentation.md](docs/week-12-presentation.md)). Checked on 2026-12-06 against the current tables: every listing's first photo still loads, but for most recent listings the remaining gallery photos already return 404 and fall back to the "Photo unavailable" placeholder.
 - The CRA dev server prints upstream webpack middleware deprecation notices; they don't affect the production build. `npm audit` reports findings in CRA's dependency tree; remediation is upstream.
 - Deep pagination uses `LIMIT/OFFSET`; cursor pagination would scale better.
-- The natural-search structured-output call hasn't been exercised against the live Claude API in this environment (no key configured); the endpoint degrades to a handled 503 and tests cover the full contract with a mocked SDK.
+- Natural language search was verified against the live Claude API on 2026-12-06 (the default `claude-sonnet-5` and a `claude-haiku-4-5` override). It returns the first 20 matches; that page has no pagination or sorting yet.
+- Open houses: about 10% of the events reference listings that are not in `rets_property`. The calendar still shows them as "Address unavailable", and opening one leads to the "Property not found" page. The dump's open houses cluster around its export date (13,000+ in one month, 6,000+ on one day), so the calendar previews three events per day and pages the rest in a day list; `GET /api/openhouses` still returns every event in the range with its full `all_data` blob (about 24 MB for that month), which a deployed version should trim.
 - Deployment is documented but not performed — see [docs/deployment.md](docs/deployment.md).
 
 ## More documentation

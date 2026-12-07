@@ -58,4 +58,4 @@ These are historical measurements from the actual index addition, not new Novemb
 - The gallery and cards lazily load thumbnails/listing photos. The map iframe loads lazily.
 - Favorites store only card fields instead of full MLS rows.
 - A tested error boundary catches render failures and offers recovery; asynchronous fetch errors remain handled at the page level.
-- The production build has no warnings. Tested Chrome flows have no React/browser warnings or uncaught JavaScript exceptions. CRA's development server still emits upstream webpack middleware deprecations in its terminal.
+- The production build has no warnings. Tested Chrome flows have no React/browser warnings or uncaught JavaScript exceptions (rechecked 2026-12-06, after giving duplicated MLS rows unique React keys). CRA's development server still emits upstream webpack middleware deprecations in its terminal.
