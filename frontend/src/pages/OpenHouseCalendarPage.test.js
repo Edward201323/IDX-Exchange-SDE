@@ -91,3 +91,43 @@ test('shows API errors and retries the same month', async () => {
   expect(fetchOpenHousesInRange).toHaveBeenCalledTimes(2);
   expect(fetchOpenHousesInRange).toHaveBeenLastCalledWith('2026-12-01', '2026-12-31', expect.any(Object));
 });
+
+test('a busy day previews three events and pages the rest in a day list', async () => {
+  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+  fetchOpenHousesInRange.mockResolvedValue(Array.from({ length: 120 }, (_, i) => event(1000 + i, '2026-12-05')));
+  render();
+  await screen.findByText('120 open houses in December 2026');
+  const dayFive = screen.getByText('5', { selector: '.calendar-date' }).closest('td');
+  expect(within(dayFive).getAllByRole('link')).toHaveLength(3);
+  expect(screen.queryByRole('region')).not.toBeInTheDocument();
+
+  fireEvent.click(within(dayFive).getByRole('button', { name: '+117 more' }));
+  const dayList = screen.getByRole('region', { name: '120 open houses on Saturday, December 5, 2026' });
+  expect(screen.getByRole('heading', { name: /120 open houses on Saturday/ })).toHaveFocus();
+  expect(within(dayList).getAllByRole('link')).toHaveLength(50);
+  fireEvent.click(within(dayList).getByRole('button', { name: 'Show 50 more' }));
+  expect(within(dayList).getAllByRole('link')).toHaveLength(100);
+  fireEvent.click(within(dayList).getByRole('button', { name: 'Show 20 more' }));
+  expect(within(dayList).getAllByRole('link')).toHaveLength(120);
+  expect(within(dayList).queryByRole('button', { name: /Show/ })).not.toBeInTheDocument();
+
+  fireEvent.click(within(dayList).getByRole('link', { name: /1119 Garden Lane/ }));
+  expect(await screen.findByText('Detail 1119')).toBeInTheDocument();
+  expect(error).not.toHaveBeenCalled();
+  error.mockRestore();
+});
+
+test('the day list closes on request and when the month changes', async () => {
+  fetchOpenHousesInRange.mockResolvedValue(Array.from({ length: 5 }, (_, i) => event(1000 + i, '2026-12-05')));
+  render();
+  await screen.findByText('5 open houses in December 2026');
+  fireEvent.click(screen.getByRole('button', { name: '+2 more' }));
+  fireEvent.click(within(screen.getByRole('region')).getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('region')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: '+2 more' }));
+  expect(screen.getByRole('region')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Next month/ }));
+  await screen.findByText('5 open houses in January 2027');
+  expect(screen.queryByRole('region')).not.toBeInTheDocument();
+});

@@ -19,6 +19,8 @@ test('returns events in the range ordered by date, start time, and id', async ()
   expect(sql).toContain('WHERE oh.OpenHouseDate >= ? AND oh.OpenHouseDate <= ?');
   expect(sql).toContain('ORDER BY oh.OpenHouseDate ASC, oh.OH_StartTime ASC, oh.id ASC');
   expect(sql).toContain('LEFT JOIN rets_property');
+  // Duplicated listing rows must not multiply events (verified against MySQL in openhouses-mysql.test.js).
+  expect(sql).toContain('NOT EXISTS (SELECT 1 FROM rets_property d WHERE d.L_ListingID = p.L_ListingID AND d.id < p.id)');
   expect(values).toEqual(['2026-12-01', '2026-12-31']);
 });
 

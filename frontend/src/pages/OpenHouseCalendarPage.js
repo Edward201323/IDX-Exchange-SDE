@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchOpenHousesInRange } from '../api/client';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// One MLS weekend can put thousands of open houses on a single day, so a month cell
+// previews a few and the rest open in a paged list below the calendar.
+const EVENTS_PER_CELL = 3;
+const DAY_LIST_PAGE = 50;
 
 function pad(value) { return String(value).padStart(2, '0'); }
 
@@ -26,11 +30,30 @@ function remarks(value) {
   } catch { return ''; }
 }
 
+function fullDateLabel(key) {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-US', { dateStyle: 'full', timeZone: 'UTC' });
+}
+
+// One open house: a link to its property, or plain text when the event has no listing ID.
+function EventEntry({ event }) {
+  const details = <>
+    <span className="calendar-event-time">{timeLabel(event.OH_StartTime)}</span>
+    <span className="calendar-event-address">{event.L_Address || 'Address unavailable'}</span>
+  </>;
+  return typeof event.L_ListingID === 'string' && event.L_ListingID
+    ? <Link to={`/property/${encodeURIComponent(event.L_ListingID)}`} title={remarks(event.all_data) || undefined}>{details}</Link>
+    : <span>{details}</span>;
+}
+
 export default function OpenHouseCalendarPage({ initialMonth }) {
   const today = new Date();
   const [month, setMonth] = useState(initialMonth ?? { year: today.getFullYear(), index: today.getMonth() });
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState({ status: 'loading', events: [] });
+  // { key: 'YYYY-MM-DD', shown: count } while one day's full list is open below the calendar.
+  const [expanded, setExpanded] = useState(null);
+  const dayHeading = useRef(null);
 
   // UTC keeps every day-of-month computation independent of the visitor's time zone.
   const daysInMonth = new Date(Date.UTC(month.year, month.index + 1, 0)).getUTCDate();
@@ -48,11 +71,17 @@ export default function OpenHouseCalendarPage({ initialMonth }) {
     return () => controller.abort();
   }, [monthStart, monthEnd, attempt]);
 
-  const byDay = new Map();
-  for (const event of state.events) {
-    const key = dayKey(event.OpenHouseDate);
-    if (key) byDay.set(key, [...(byDay.get(key) ?? []), event]);
-  }
+  // Grouped once per response: a busy month carries thousands of events.
+  const byDay = useMemo(() => {
+    const days = new Map();
+    for (const event of state.events) {
+      const key = dayKey(event.OpenHouseDate);
+      if (!key) continue;
+      if (!days.has(key)) days.set(key, []);
+      days.get(key).push(event);
+    }
+    return days;
+  }, [state.events]);
 
   // Calendar cells: leading blanks up to the month's first weekday, then each day.
   const cells = [
@@ -65,6 +94,27 @@ export default function OpenHouseCalendarPage({ initialMonth }) {
   function changeMonth(step) {
     const moved = new Date(Date.UTC(month.year, month.index + step, 1));
     setMonth({ year: moved.getUTCFullYear(), index: moved.getUTCMonth() });
+    setExpanded(null);
+  }
+
+  const expandedKey = expanded?.key;
+  const dayEvents = expandedKey ? byDay.get(expandedKey) ?? [] : [];
+  // The list opens below the calendar, so move focus (and the viewport) to its heading.
+  useEffect(() => { if (expandedKey) dayHeading.current?.focus(); }, [expandedKey]);
+  function showDay(key) {
+    if (expandedKey === key) dayHeading.current?.focus();
+    else setExpanded({ key, shown: DAY_LIST_PAGE });
+  }
+
+  function renderDay(day) {
+    const key = `${month.year}-${pad(month.index + 1)}-${pad(day)}`;
+    const events = byDay.get(key) ?? [];
+    const hidden = events.length - EVENTS_PER_CELL;
+    return <>
+      <span className="calendar-date">{day}</span>
+      <ul className="calendar-events">{events.slice(0, EVENTS_PER_CELL).map((event, i) => <li key={event.id ?? i}><EventEntry event={event} /></li>)}</ul>
+      {hidden > 0 && <button className="calendar-more" aria-expanded={expandedKey === key} onClick={() => showDay(key)}>+{hidden.toLocaleString('en-US')} more</button>}
+    </>;
   }
 
   return <main className="calendar-page">
@@ -83,19 +133,17 @@ export default function OpenHouseCalendarPage({ initialMonth }) {
         <thead><tr>{WEEKDAYS.map(day => <th key={day} scope="col">{day}</th>)}</tr></thead>
         <tbody>{weeks.map((week, row) => <tr key={row}>{week.map((day, column) => day === null
           ? <td key={column} className="calendar-blank" />
-          : <td key={column}><span className="calendar-date">{day}</span>
-            <ul className="calendar-events">{(byDay.get(`${month.year}-${pad(month.index + 1)}-${pad(day)}`) ?? []).map((event, i) =>
-              <li key={event.id ?? i}>{typeof event.L_ListingID === 'string' && event.L_ListingID
-                ? <Link to={`/property/${encodeURIComponent(event.L_ListingID)}`} title={remarks(event.all_data) || undefined}>
-                    <span className="calendar-event-time">{timeLabel(event.OH_StartTime)}</span>
-                    <span className="calendar-event-address">{event.L_Address || 'Address unavailable'}</span>
-                  </Link>
-                : <span><span className="calendar-event-time">{timeLabel(event.OH_StartTime)}</span>
-                    <span className="calendar-event-address">{event.L_Address || 'Address unavailable'}</span></span>}
-              </li>)}</ul>
-          </td>)}
+          : <td key={column}>{renderDay(day)}</td>)}
         </tr>)}</tbody>
       </table>
+      {dayEvents.length > 0 && <section className="calendar-day" aria-labelledby="calendar-day-title">
+        <div className="calendar-day-heading">
+          <h3 id="calendar-day-title" ref={dayHeading} tabIndex={-1}>{dayEvents.length.toLocaleString('en-US')} open houses on {fullDateLabel(expandedKey)}</h3>
+          <button onClick={() => setExpanded(null)}>Close</button>
+        </div>
+        <ul className="calendar-events">{dayEvents.slice(0, expanded.shown).map((event, i) => <li key={event.id ?? i}><EventEntry event={event} /></li>)}</ul>
+        {dayEvents.length > expanded.shown && <button onClick={() => setExpanded({ key: expandedKey, shown: expanded.shown + DAY_LIST_PAGE })}>Show {Math.min(DAY_LIST_PAGE, dayEvents.length - expanded.shown)} more</button>}
+      </section>}
     </>}
   </main>;
 }

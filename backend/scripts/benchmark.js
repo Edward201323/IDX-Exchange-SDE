@@ -55,10 +55,10 @@ async function main() {
   const destination = path.resolve(__dirname, '../../docs', filename);
   await fs.mkdir(path.dirname(destination), { recursive: true });
   await fs.writeFile(destination, JSON.stringify(report, null, 2) + '\n');
-  console.log(`Saved query plans and measurements to ${destination}`);
+  console.info(`Saved query plans and measurements to ${destination}`);
   for (let i = 0; i < report.after.length; i++) {
     const result = report.after[i];
-    console.log(JSON.stringify({ filters: result.params, beforeKeys: report.before[i].countPlan.map(r => r.key), afterKeys: result.countPlan.map(r => r.key), beforeMs: report.before[i].milliseconds, afterMs: result.milliseconds }));
+    console.info(JSON.stringify({ filters: result.params, beforeKeys: report.before[i].countPlan.map(r => r.key), afterKeys: result.countPlan.map(r => r.key), beforeMs: report.before[i].milliseconds, afterMs: result.milliseconds }));
   }
 }
 

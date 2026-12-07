@@ -7,7 +7,7 @@ const indexDefinitions = [
 ];
 
 // Creates any missing index, skips ones that already exist, then runs ANALYZE TABLE.
-async function ensureIndexes(db, log = console.log) {
+async function ensureIndexes(db, log = console.info) {
   const connection = typeof db.getConnection === 'function' ? await db.getConnection() : db;
   let originalMode;
   try {

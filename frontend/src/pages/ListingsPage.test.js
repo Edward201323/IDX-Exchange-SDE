@@ -129,4 +129,14 @@ test('recovers to the last page when the total shrinks', async () => {
   expect(screen.queryByRole('navigation', { name: 'Property pages' })).not.toBeInTheDocument();
 });
 
+test('duplicated MLS rows for one listing render as separate cards without key warnings', async () => {
+  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const twin = id => ({ id, L_ListingID: 'DUP', L_Address: 'Twin Court' });
+  fetchProperties.mockResolvedValue({ total: 2, results: [twin(1), twin(2)] });
+  render(<ListingsPage />);
+  expect(await screen.findAllByRole('link', { name: 'Twin Court' })).toHaveLength(2);
+  expect(error).not.toHaveBeenCalled();
+  error.mockRestore();
+});
+
 function render(ui) { return rtlRender(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{ui}</MemoryRouter>); }
