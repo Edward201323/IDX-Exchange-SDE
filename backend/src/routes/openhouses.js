@@ -41,12 +41,15 @@ module.exports = function openHousesRoute(db) {
       // DATE_FORMAT returns plain YYYY-MM-DD strings so the calendar day never
       // shifts with the server's time zone. LEFT JOIN keeps events whose listing
       // is missing; the frontend falls back for absent display fields.
+      // The MLS export repeats a few listings, so only the lowest-id property row
+      // may join; otherwise those listings' events would come back twice.
       const [events] = await db.execute(
         `SELECT oh.id, oh.L_ListingID, DATE_FORMAT(oh.OpenHouseDate, '%Y-%m-%d') AS OpenHouseDate,
                 oh.OH_StartTime, oh.OH_EndTime, oh.all_data,
                 p.L_Address, p.L_City, p.L_State, p.L_SystemPrice
          FROM rets_openhouse oh
          LEFT JOIN rets_property p ON p.L_ListingID = oh.L_ListingID
+           AND NOT EXISTS (SELECT 1 FROM rets_property d WHERE d.L_ListingID = p.L_ListingID AND d.id < p.id)
          WHERE oh.OpenHouseDate >= ? AND oh.OpenHouseDate <= ?
          ORDER BY oh.OpenHouseDate ASC, oh.OH_StartTime ASC, oh.id ASC`,
         [req.query.startDate, req.query.endDate],

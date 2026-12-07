@@ -4,6 +4,7 @@ import PropertyFilters from '../components/PropertyFilters';
 import PropertyCard from '../components/PropertyCard';
 import Pagination from '../components/Pagination';
 import SortControls from '../components/SortControls';
+import { propertyKey } from '../utils/property';
 
 const ITEMS_PER_PAGE = 20;
 
@@ -58,7 +59,7 @@ export default function ListingsPage() {
           <div className="results-heading"><h2 id="listings-title">{Object.keys(search.filters).length ? 'Your search results' : 'Explore properties'}</h2><SortControls value={search.sort} onChange={sort => searchFor(search.filters, 1, sort)} /><p role="status">{state.status === 'success' ? `Showing ${state.total ? ((search.currentPage - 1) * ITEMS_PER_PAGE + 1).toLocaleString('en-US') : 0}-${((search.currentPage - 1) * ITEMS_PER_PAGE + state.results.length).toLocaleString('en-US')} of ${state.total.toLocaleString('en-US')} properties` : state.status === 'loading' ? 'Loading properties…' : 'Search unavailable'}</p></div>
           {state.status === 'loading' && <div className="loading-state"><span className="spinner" aria-hidden="true" /><p>Finding your next possibility…</p></div>}
           {state.status === 'error' && <div className="empty-state" role="alert"><h3>We couldn’t load the listings.</h3><p>{state.error}</p><button className="primary-button" onClick={() => searchFor(search.filters, search.currentPage, search.sort)}>Try again</button></div>}
-          {state.status === 'success' && (state.results.length ? <div className="property-grid">{state.results.map(property => <PropertyCard key={property.L_ListingID} property={property} />)}</div> : <div className="empty-state"><h3>No properties found.</h3><p>Try a different city or a wider price range.</p></div>)}
+          {state.status === 'success' && (state.results.length ? <div className="property-grid">{state.results.map(property => <PropertyCard key={propertyKey(property)} property={property} />)}</div> : <div className="empty-state"><h3>No properties found.</h3><p>Try a different city or a wider price range.</p></div>)}
           {state.status === 'success' && <Pagination currentPage={search.currentPage} totalPages={Math.ceil(state.total / ITEMS_PER_PAGE)} onPageChange={page => {
             searchFor(search.filters, page, search.sort);
             window.scrollTo(0, 0);
