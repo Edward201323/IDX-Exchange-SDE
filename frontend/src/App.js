@@ -1,20 +1,21 @@
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { FavoritesProvider } from './hooks/useFavorites';
+import { SearchMemoryProvider } from './hooks/useSearchMemory';
 import ErrorBoundary from './components/ErrorBoundary';
 import SiteHeader from './components/SiteHeader';
 import ListingsPage from './pages/ListingsPage';
 import PropertyDetailPage from './pages/PropertyDetailPage';
 import FavoritesPage from './pages/FavoritesPage';
 import OpenHouseCalendarPage from './pages/OpenHouseCalendarPage';
-import NaturalSearchPage from './pages/NaturalSearchPage';
 
 export default function App() {
-  return <ErrorBoundary><FavoritesProvider><SiteHeader /><Routes>
+  return <ErrorBoundary><FavoritesProvider><SearchMemoryProvider><SiteHeader /><Routes>
     <Route path="/" element={<ListingsPage />} />
     <Route path="/property/:id" element={<PropertyDetailPage />} />
     <Route path="/favorites" element={<FavoritesPage />} />
     <Route path="/openhouses" element={<OpenHouseCalendarPage />} />
-    <Route path="/search/natural" element={<NaturalSearchPage />} />
-    <Route path="*" element={<main className="empty-state"><h1>Page not found</h1><Link to="/">Return to listings</Link></main>} />
-  </Routes></FavoritesProvider></ErrorBoundary>;
+    {/* Plain-language search now lives on the search page itself. */}
+    <Route path="/search/natural" element={<Navigate to="/" replace />} />
+    <Route path="*" element={<main className="page empty-state"><h1>Page not found</h1><Link to="/">Return to listings</Link></main>} />
+  </Routes></SearchMemoryProvider></FavoritesProvider></ErrorBoundary>;
 }

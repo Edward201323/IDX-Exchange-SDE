@@ -40,3 +40,14 @@ test('rejects an inverted price range', () => {
   expect(screen.getByRole('alert')).toHaveTextContent('Minimum price must not exceed');
   expect(onSearch).not.toHaveBeenCalled();
 });
+test('year built range is submitted and an inverted range is rejected', () => {
+  const { onSearch } = setup();
+  fireEvent.change(screen.getByLabelText('Built from'), { target: { value: '2010' } });
+  fireEvent.change(screen.getByLabelText('Built to'), { target: { value: '1990' } });
+  fireEvent.click(screen.getByRole('button', { name: /Search properties/ }));
+  expect(screen.getByRole('alert')).toHaveTextContent('earliest year built');
+  expect(onSearch).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Built to'), { target: { value: '2020' } });
+  fireEvent.click(screen.getByRole('button', { name: /Search properties/ }));
+  expect(onSearch).toHaveBeenCalledWith({ minYearBuilt: '2010', maxYearBuilt: '2020' });
+});

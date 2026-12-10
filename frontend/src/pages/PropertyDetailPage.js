@@ -1,45 +1,146 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { fetchPropertyDetail, fetchOpenHouses } from '../api/client';
 import PropertyImageGallery from '../components/PropertyImageGallery';
 import PropertyMap from '../components/PropertyMap';
 import OpenHouseSchedule from '../components/OpenHouseSchedule';
-import { numberLabel, priceLabel } from '../utils/property';
+import MlsNotice from '../components/MlsNotice';
+import useFavorites from '../hooks/useFavorites';
+import { dateLabel, homeTypeLabel, listingStatus, numberLabel, priceLabel } from '../utils/property';
+import { supportsViewTransitions, viewTransition } from '../utils/transition';
+
+function text(value) { return typeof value === 'string' && value.trim() ? value.trim() : ''; }
+// "CentralAir,ForcedAir" → "Central air, Forced air"
+function listLabel(value) { return text(value).split(',').map(homeTypeLabel).filter(Boolean).join(', '); }
+function positive(value) { return Number.isFinite(Number(value)) && Number(value) > 0; }
+
+// Only facts the listing actually carries; an empty MLS field is left out rather than shown as a dash.
+function factsFor(property) {
+  const fee = positive(property.AssociationFee)
+    ? `${priceLabel(property.AssociationFee)}${text(property.AssociationFeeFrequency) ? ` ${text(property.AssociationFeeFrequency).toLowerCase()}` : ''}` : '';
+  return [
+    ['Home type', homeTypeLabel(property.L_Type_)],
+    ['Year built', positive(property.YearBuilt) ? String(property.YearBuilt) : ''],
+    ['Lot', positive(property.LotSizeAcres) ? `${Number(property.LotSizeAcres).toLocaleString('en-US', { maximumFractionDigits: 2 })} acres` : ''],
+    ['Stories', positive(property.StoriesTotal) ? numberLabel(property.StoriesTotal) : ''],
+    ['Garage spaces', positive(property.L_Keyword5) ? numberLabel(property.L_Keyword5) : ''],
+    ['HOA fee', fee],
+    ['Cooling', listLabel(property.Cooling)],
+    ['Heating', listLabel(property.Heating)],
+    ['View', listLabel(property.View)],
+    ['Subdivision', text(property.SubdivisionName)],
+    ['Listed', dateLabel(property.ListingContractDate)],
+    ['Days on market', property.DaysOnMarket === null || property.DaysOnMarket === undefined ? '' : numberLabel(property.DaysOnMarket, '')],
+    ['MLS number', text(property.L_DisplayId)],
+  ].filter(([, value]) => value);
+}
+
+function AgentCard({ property }) {
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const address = property.L_Address || 'this home';
+  const saved = isFavorite(property.L_ListingID);
+  const agent = text(property.ListAgentFullName) || [text(property.LA1_UserFirstName), text(property.LA1_UserLastName)].filter(Boolean).join(' ');
+  const office = text(property.LO1_OrganizationName);
+  // Only well-formed contact details become links.
+  const email = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(text(property.ListAgentEmail)) ? text(property.ListAgentEmail) : '';
+  const phone = /^[0-9+().\-\s]{7,20}$/.test(text(property.ListAgentDirectPhone)) ? text(property.ListAgentDirectPhone) : '';
+  const place = [property.L_Address, property.L_City, property.L_State].filter(Boolean).join(', ');
+  const mail = (subject, body) => `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return <aside id="contact" className="agent-card" aria-labelledby="agent-title">
+    <h2 id="agent-title" tabIndex={-1}>Contact the listing agent</h2>
+    <p className="agent-name">{agent || 'Listing agent'}</p>
+    {office && <p className="agent-office">{office}</p>}
+    <div className="agent-actions">
+      {email && <a className="primary-button" href={mail(`Tour request: ${place}`, `Hello${agent ? ` ${agent}` : ''},\n\nI would like to tour ${place}${text(property.L_DisplayId) ? ` (MLS #${text(property.L_DisplayId)})` : ''}. When is it available to see?\n`)}>Request a tour</a>}
+      {email && <a className="secondary-button" href={mail(`Question about ${place}`, `Hello${agent ? ` ${agent}` : ''},\n\nI have a question about ${place}${text(property.L_DisplayId) ? ` (MLS #${text(property.L_DisplayId)})` : ''}.\n`)}>Ask a question</a>}
+      {phone && <a className={email ? 'agent-phone' : 'primary-button'} href={`tel:${phone.replace(/[^0-9+]/g, '')}`}>{email ? phone : `Call ${phone}`}</a>}
+      {!email && !phone && <p className="agent-office">Contact details are not listed for this agent.</p>}
+    </div>
+    {typeof property.L_ListingID === 'string' && <button type="button" className="save-button" aria-pressed={saved} aria-label={saved ? `Remove ${address} from saved` : `Save ${address}`} onClick={() => toggleFavorite(property)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 10c0 5.65-7 10-7 10z" /></svg>{saved ? 'Saved' : 'Save this home'}
+    </button>}
+  </aside>;
+}
 
 function Detail({ id }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Arriving from a card, the listing is already in hand: paint it now and refresh below.
+  const preview = location.state?.listing?.L_ListingID === id ? location.state.listing : null;
+  const cameFromResults = location.state?.fromResults === true;
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState({ status: 'loading' });
+  const [state, setState] = useState(preview ? { status: 'success', property: preview } : { status: 'loading' });
   const [houses, setHouses] = useState({ status: 'loading' });
+
+  // A new listing always starts at the top; set before paint so the page transition lands there.
+  useLayoutEffect(() => { document.documentElement.scrollTop = 0; }, [id]);
+
   useEffect(() => {
     const controller = new AbortController();
-    setState({ status: 'loading' });
+    setState(current => (current.property?.L_ListingID === id ? current : { status: 'loading' }));
     setHouses({ status: 'loading' });
     fetchPropertyDetail(id, { signal: controller.signal }).then(property => {
       if (!controller.signal.aborted) setState({ status: 'success', property });
-    }).catch(error => { if (!controller.signal.aborted) setState({ status: 'error', error: error.message }); });
+    }).catch(error => {
+      // A failed refresh keeps the copy already on screen.
+      if (!controller.signal.aborted) setState(current => (current.property ? current : { status: 'error', error: error.message }));
+    });
     fetchOpenHouses(id, { signal: controller.signal }).then(events => {
       if (!controller.signal.aborted) setHouses({ status: 'success', events });
     }).catch(error => { if (!controller.signal.aborted) setHouses({ status: 'error', error: error.message }); });
     return () => controller.abort();
   }, [id, attempt]);
 
+  function back(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!cameFromResults && !supportsViewTransitions()) return;
+    event.preventDefault();
+    // Stepping back in history returns to the same results and scroll position.
+    viewTransition(() => (cameFromResults ? navigate(-1) : navigate('/')));
+  }
+
   const property = state.property;
-  return <main className="detail-page"><Link to="/">← Back to listings</Link>
-    {state.status === 'loading' && <p role="status">Loading property…</p>}
+  const status = property ? listingStatus(property) : null;
+  const facts = property ? factsFor(property) : [];
+  return <main className="page detail-page"><Link className="back-link" to="/" onClick={back}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>Back to listings</Link>
+    {state.status === 'loading' && <p role="status" className="detail-loading">Loading property…</p>}
     {state.status === 'error' && <div role="alert" className="empty-state"><h1>Unable to load property</h1><p>{state.error}</p><button className="primary-button" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>}
     {property && <>
-      <div className="detail-heading"><p className="property-price">{priceLabel(property.L_SystemPrice)}</p><h1>{property.L_Address || 'Address unavailable'}</h1><p>{[property.L_City, property.L_State, property.L_Zip].filter(Boolean).join(', ')}</p></div>
       <PropertyImageGallery key={JSON.stringify(property.L_Photos)} photos={property.L_Photos} address={property.L_Address || 'Property'} />
-      <div className="detail-columns"><div>
-        <section><h2>Property details</h2><dl className="detail-facts">{[
-          ['Beds', property.L_Keyword2], ['Baths', property.LM_Dec_3], ['Sq ft', property.LM_Int2_3],
-          ['Year built', property.YearBuilt, true], ['Lot acres', property.LotSizeAcres],
-        ].map(([label, value, year]) => <div key={label}><dt>{label}</dt><dd>{year ? (Number(value) > 0 ? String(value) : '—') : numberLabel(value)}</dd></div>)}</dl></section>
-        <section><h2>About this home</h2><p className="property-remarks">{property.L_Remarks || 'No description available.'}</p></section>
-        {houses.status === 'loading' && <p role="status">Loading open houses…</p>}
-        {houses.status === 'error' && <div role="alert"><p>Unable to load open houses: {houses.error}</p><button onClick={() => setAttempt(value => value + 1)}>Retry open houses</button></div>}
-        {houses.status === 'success' && <OpenHouseSchedule events={houses.events} />}
-      </div><section><h2>Location</h2><PropertyMap latitude={property.LMD_MP_Latitude} longitude={property.LMD_MP_Longitude} /></section></div>
+      <div className="detail-columns">
+        <div className="detail-main">
+          <header className="detail-heading">
+            <div>
+              <p className="property-price">{priceLabel(property.L_SystemPrice)}</p>
+              <p className="detail-status">{status && <span className={`status-pill status-${status.tone}`}>{status.label}</span>}<span>For sale</span></p>
+            </div>
+            <dl className="detail-stats">
+              <div><dt>beds</dt><dd>{numberLabel(property.L_Keyword2)}</dd></div>
+              <div><dt>baths</dt><dd>{numberLabel(property.LM_Dec_3)}</dd></div>
+              <div><dt>sq ft</dt><dd>{numberLabel(property.LM_Int2_3)}</dd></div>
+            </dl>
+          </header>
+          <h1>{property.L_Address || 'Address unavailable'}</h1>
+          <p className="detail-location">{[property.L_City, property.L_State, property.L_Zip].filter(Boolean).join(', ')}</p>
+          <section><h2>About this home</h2><p className="property-remarks">{property.L_Remarks || 'No description available.'}</p></section>
+          {facts.length > 0 && <section><h2>Facts</h2><dl className="detail-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>}
+          {houses.status === 'loading' && <p role="status">Loading open houses…</p>}
+          {houses.status === 'error' && <div role="alert" className="inline-error"><p>Unable to load open houses: {houses.error}</p><button className="secondary-button" onClick={() => setAttempt(value => value + 1)}>Retry open houses</button></div>}
+          {houses.status === 'success' && <OpenHouseSchedule events={houses.events} />}
+          <section><h2>Location</h2><PropertyMap latitude={property.LMD_MP_Latitude} longitude={property.LMD_MP_Longitude} /></section>
+        </div>
+        <AgentCard property={property} />
+      </div>
+      {/* Small screens: the agent card sits far down the page, so keep a way to reach it in view. */}
+      <div className="contact-bar">
+        <p className="property-price">{priceLabel(property.L_SystemPrice)}</p>
+        <button type="button" className="primary-button" onClick={() => {
+          const heading = document.getElementById('agent-title');
+          heading?.scrollIntoView?.({ block: 'center', behavior: supportsViewTransitions() ? 'smooth' : 'auto' });
+          heading?.focus({ preventScroll: true });
+        }}>Contact agent</button>
+      </div>
+      <MlsNotice broker={text(property.LO1_OrganizationName)} mlsNumber={text(property.L_DisplayId)} updated={property.ModificationTimestamp} />
     </>}
   </main>;
 }

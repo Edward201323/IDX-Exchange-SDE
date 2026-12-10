@@ -20,11 +20,11 @@ test('listings → detail → back, carousel does not navigate, and saved favori
   await screen.findByRole('link', { name: property.L_Address });
   fireEvent.click(screen.getByRole('button', { name: 'Next photo' }));
   expect(fetchPropertyDetail).not.toHaveBeenCalled();
-  const heart = screen.getByRole('button', { name: /Save .* to favorites/ });
+  const heart = screen.getByRole('button', { name: /^Save / });
   fireEvent.click(heart);
   expect(heart).toHaveAttribute('aria-pressed', 'true');
   expect(fetchPropertyDetail).not.toHaveBeenCalled();
-  expect(screen.getByRole('link', { name: 'Favorites (1)' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Saved (1)' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('link', { name: property.L_Address }));
   await screen.findByRole('heading', { name: property.L_Address });
   expect(fetchPropertyDetail).toHaveBeenCalledWith('00123', expect.any(Object));
@@ -38,9 +38,9 @@ test('listings → detail → back, carousel does not navigate, and saved favori
   view.unmount();
   mount('/favorites');
   expect(screen.getByRole('link', { name: property.L_Address })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /Remove .* from favorites/ }));
-  expect(screen.getByText('No favorites yet')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Favorites (0)' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Remove .* from saved/ }));
+  expect(screen.getByText('No saved homes yet')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Saved (0)' })).toBeInTheDocument();
   expect(JSON.parse(localStorage.getItem(FAVORITES_KEY))).toEqual([]);
 });
 
@@ -75,8 +75,8 @@ test('broken saved JSON and storage write failures remain usable', async () => {
   await screen.findByRole('link', { name: property.L_Address });
   const write = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Quota exceeded'); });
   try {
-    fireEvent.click(screen.getByRole('button', { name: /Save .* to favorites/ }));
-    expect(screen.getByRole('link', { name: 'Favorites (1)' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Save / }));
+    expect(screen.getByRole('link', { name: 'Saved (1)' })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('this visit only');
   } finally { write.mockRestore(); }
 });
@@ -87,7 +87,7 @@ test('favorites synchronize with another tab and filter malformed saved records'
   expect(screen.getAllByRole('article')).toHaveLength(1);
   localStorage.setItem(FAVORITES_KEY, '[]');
   fireEvent(window, new StorageEvent('storage', { key: FAVORITES_KEY }));
-  expect(screen.getByText('No favorites yet')).toBeInTheDocument();
+  expect(screen.getByText('No saved homes yet')).toBeInTheDocument();
 });
 
 test('unknown routes offer a way home', () => {

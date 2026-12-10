@@ -117,12 +117,12 @@ export default function OpenHouseCalendarPage({ initialMonth }) {
     </>;
   }
 
-  return <main className="calendar-page">
-    <section className="intro"><p className="eyebrow">PLAN YOUR WEEKEND</p><h1>Open houses</h1><p>Browse upcoming open houses and select one to view the property. Times are local to each property.</p></section>
+  return <main className="page calendar-page">
+    <header className="page-heading"><h1>Open houses</h1><p>Select an open house to see the property. Times are local to each property.</p></header>
     <div className="calendar-toolbar">
-      <button onClick={() => changeMonth(-1)}>← Previous month</button>
+      <button className="secondary-button" onClick={() => changeMonth(-1)}>Previous month</button>
       <h2>{monthLabel}</h2>
-      <button onClick={() => changeMonth(1)}>Next month →</button>
+      <button className="secondary-button" onClick={() => changeMonth(1)}>Next month</button>
     </div>
     {state.status === 'loading' && <p role="status">Loading open houses…</p>}
     {state.status === 'error' && <div role="alert" className="empty-state"><h3>We couldn’t load the open houses.</h3><p>{state.error}</p><button className="primary-button" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>}
@@ -139,10 +139,10 @@ export default function OpenHouseCalendarPage({ initialMonth }) {
       {dayEvents.length > 0 && <section className="calendar-day" aria-labelledby="calendar-day-title">
         <div className="calendar-day-heading">
           <h3 id="calendar-day-title" ref={dayHeading} tabIndex={-1}>{dayEvents.length.toLocaleString('en-US')} open houses on {fullDateLabel(expandedKey)}</h3>
-          <button onClick={() => setExpanded(null)}>Close</button>
+          <button className="text-button" onClick={() => setExpanded(null)}>Close</button>
         </div>
         <ul className="calendar-events">{dayEvents.slice(0, expanded.shown).map((event, i) => <li key={event.id ?? i}><EventEntry event={event} /></li>)}</ul>
-        {dayEvents.length > expanded.shown && <button onClick={() => setExpanded({ key: expandedKey, shown: expanded.shown + DAY_LIST_PAGE })}>Show {Math.min(DAY_LIST_PAGE, dayEvents.length - expanded.shown)} more</button>}
+        {dayEvents.length > expanded.shown && <button className="secondary-button" onClick={() => setExpanded({ key: expandedKey, shown: expanded.shown + DAY_LIST_PAGE })}>Show {Math.min(DAY_LIST_PAGE, dayEvents.length - expanded.shown)} more</button>}
       </section>}
     </>}
   </main>;

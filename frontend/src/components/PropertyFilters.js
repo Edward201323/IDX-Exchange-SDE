@@ -1,11 +1,33 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cleanFilters } from '../api/client';
 
-const emptyFilters = { city: '', zipcode: '', minPrice: '', maxPrice: '', beds: '', baths: '' };
+const emptyFilters = { city: '', zipcode: '', minPrice: '', maxPrice: '', beds: '', baths: '', minYearBuilt: '', maxYearBuilt: '' };
 
-export default function PropertyFilters({ onSearch, onClear }) {
-  const [filters, setFilters] = useState(emptyFilters);
+// The exact filters behind a search, in a drawer opened from the search bar. A plain-language
+// search fills these in, so the drawer always shows what the results are filtered by.
+export default function PropertyFilters({ onSearch, onClear, initialFilters }) {
+  const [filters, setFilters] = useState(() => ({ ...emptyFilters, ...initialFilters }));
   const [error, setError] = useState('');
+  const [open, setOpen] = useState(false);
+  const toggle = useRef(null);
+  const drawer = useRef(null);
+  const count = Object.values(filters).filter(value => String(value).trim() !== '').length;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const opener = toggle.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    drawer.current?.querySelector('input, select')?.focus();
+    function onKey(event) { if (event.key === 'Escape') setOpen(false); }
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+      opener?.focus();
+    };
+  }, [open]);
+
   function change(event) {
     setFilters(current => ({ ...current, [event.target.name]: event.target.value }));
     setError('');
@@ -16,27 +38,43 @@ export default function PropertyFilters({ onSearch, onClear }) {
       setError('Minimum price must not exceed maximum price.');
       return;
     }
+    if (filters.minYearBuilt && filters.maxYearBuilt && Number(filters.minYearBuilt) > Number(filters.maxYearBuilt)) {
+      setError('The earliest year built must not be after the latest.');
+      return;
+    }
     setError('');
+    setOpen(false);
     onSearch(cleanFilters(filters));
   }
   function clear() {
     setFilters({ ...emptyFilters });
     setError('');
+    setOpen(false);
     onClear();
   }
   return (
-    <form className="filter-panel" onSubmit={submit} aria-label="Property filters">
-      <div className="filter-heading"><h2>Find your fit</h2><span>Make room for what matters.</span></div>
-      <div className="filter-fields">
-        <label>City<input name="city" value={filters.city} onChange={change} placeholder="e.g. Irvine" maxLength={50} /></label>
-        <label>ZIP code<input name="zipcode" value={filters.zipcode} onChange={change} placeholder="e.g. 92618" pattern="[0-9]{5}(-[0-9]{4})?" title="Enter a five-digit ZIP or ZIP+4" /></label>
-        <label>Minimum price<input name="minPrice" type="number" min="0" max="2147483647" step="0.01" value={filters.minPrice} onChange={change} placeholder="No minimum" /></label>
-        <label>Maximum price<input name="maxPrice" type="number" min="0" max="2147483647" step="0.01" value={filters.maxPrice} onChange={change} placeholder="No maximum" /></label>
-        <label>Beds<select name="beds" value={filters.beds} onChange={change}><option value="">Any beds</option>{[0, 1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n}+</option>)}</select></label>
-        <label>Baths<select name="baths" value={filters.baths} onChange={change}><option value="">Any baths</option>{[1, 1.5, 2, 2.5, 3, 4, 5].map(n => <option key={n} value={n}>{n}+</option>)}</select></label>
+    <form className={`filter-form${open ? ' is-open' : ''}`} onSubmit={submit} aria-label="Property filters">
+      <button type="button" ref={toggle} className="filter-toggle" aria-expanded={open} aria-controls="filter-drawer" onClick={() => setOpen(true)}>Filters{count > 0 && <span className="filter-count">{count}</span>}</button>
+      <div className="filter-scrim" onClick={() => setOpen(false)} />
+      <div id="filter-drawer" ref={drawer} className="filter-drawer">
+        <div className="drawer-heading"><h2>Filters</h2><button type="button" className="text-button" onClick={() => setOpen(false)}>Close</button></div>
+        <label className="field">City<input name="city" value={filters.city} onChange={change} placeholder="Irvine" maxLength={50} autoComplete="off" /></label>
+        <label className="field">ZIP code<input name="zipcode" value={filters.zipcode} onChange={change} placeholder="92618" inputMode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" title="Enter a five-digit ZIP or ZIP+4" /></label>
+        <div className="field-pair">
+          <label className="field">Minimum price<input name="minPrice" type="number" min="0" max="2147483647" step="0.01" value={filters.minPrice} onChange={change} placeholder="No minimum" /></label>
+          <label className="field">Maximum price<input name="maxPrice" type="number" min="0" max="2147483647" step="0.01" value={filters.maxPrice} onChange={change} placeholder="No maximum" /></label>
+        </div>
+        <div className="field-pair">
+          <label className="field">Beds<select name="beds" value={filters.beds} onChange={change}><option value="">Any</option>{[0, 1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n}+</option>)}</select></label>
+          <label className="field">Baths<select name="baths" value={filters.baths} onChange={change}><option value="">Any</option>{[1, 1.5, 2, 2.5, 3, 4, 5].map(n => <option key={n} value={n}>{n}+</option>)}</select></label>
+        </div>
+        <div className="field-pair">
+          <label className="field">Built from<input name="minYearBuilt" type="number" min="0" max="9999" step="1" value={filters.minYearBuilt} onChange={change} placeholder="Any year" /></label>
+          <label className="field">Built to<input name="maxYearBuilt" type="number" min="0" max="9999" step="1" value={filters.maxYearBuilt} onChange={change} placeholder="Any year" /></label>
+        </div>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="filter-actions"><button type="submit" className="primary-button">Search properties</button><button type="button" className="text-button" onClick={clear}>Clear filters</button></div>
       </div>
-      <div className="filter-actions"><button type="submit" className="primary-button">Search properties <span aria-hidden="true">↗</span></button><button type="button" className="text-button" onClick={clear}>Clear filters</button></div>
-      {error && <p className="form-error" role="alert">{error}</p>}
     </form>
   );
 }
