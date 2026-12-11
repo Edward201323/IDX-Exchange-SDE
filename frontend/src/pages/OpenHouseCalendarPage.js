@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchOpenHousesInRange } from '../api/client';
+import usePageTitle from '../hooks/usePageTitle';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // One MLS weekend can put thousands of open houses on a single day, so a month cell
@@ -47,6 +48,7 @@ function EventEntry({ event }) {
 }
 
 export default function OpenHouseCalendarPage({ initialMonth }) {
+  usePageTitle('Open houses');
   const today = new Date();
   const [month, setMonth] = useState(initialMonth ?? { year: today.getFullYear(), index: today.getMonth() });
   const [attempt, setAttempt] = useState(0);

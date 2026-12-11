@@ -19,7 +19,16 @@ export default function PropertyFilters({ onSearch, onClear, initialFilters }) {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     drawer.current?.querySelector('input, select')?.focus();
-    function onKey(event) { if (event.key === 'Escape') setOpen(false); }
+    function onKey(event) {
+      if (event.key === 'Escape') setOpen(false);
+      // The drawer covers the page, so Tab cycles through its own controls until it closes.
+      if (event.key === 'Tab' && drawer.current) {
+        const stops = [...drawer.current.querySelectorAll('input, select, button')];
+        const current = stops.indexOf(document.activeElement);
+        event.preventDefault();
+        stops[(current + (event.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+      }
+    }
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
@@ -54,9 +63,12 @@ export default function PropertyFilters({ onSearch, onClear, initialFilters }) {
   }
   return (
     <form className={`filter-form${open ? ' is-open' : ''}`} onSubmit={submit} aria-label="Property filters">
-      <button type="button" ref={toggle} className="filter-toggle" aria-expanded={open} aria-controls="filter-drawer" onClick={() => setOpen(true)}>Filters{count > 0 && <span className="filter-count">{count}</span>}</button>
+      <button type="button" ref={toggle} className="filter-toggle" aria-expanded={open} aria-controls="filter-drawer" onClick={() => setOpen(true)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg>
+        <span>Filters</span>{count > 0 && <span className="filter-count" aria-label={`${count} applied`}>{count}</span>}
+      </button>
       <div className="filter-scrim" onClick={() => setOpen(false)} />
-      <div id="filter-drawer" ref={drawer} className="filter-drawer">
+      <div id="filter-drawer" ref={drawer} className="filter-drawer" role={open ? 'dialog' : undefined} aria-modal={open ? 'true' : undefined} aria-label={open ? 'Filters' : undefined}>
         <div className="drawer-heading"><h2>Filters</h2><button type="button" className="text-button" onClick={() => setOpen(false)}>Close</button></div>
         <label className="field">City<input name="city" value={filters.city} onChange={change} placeholder="Irvine" maxLength={50} autoComplete="off" /></label>
         <label className="field">ZIP code<input name="zipcode" value={filters.zipcode} onChange={change} placeholder="92618" inputMode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" title="Enter a five-digit ZIP or ZIP+4" /></label>

@@ -14,7 +14,7 @@ A Zillow/Redfin-style property search experience backed by real MLS data: a sear
 | Backend | Node.js + Express | Node ≥22 (tested on v22.23.2), Express ^5.3.0 |
 | Database | MySQL 8 in Docker | mysql2 ^3.24.5 driver |
 | AI | Anthropic Claude API | @anthropic-ai/sdk ^1.15.0, model `claude-sonnet-5` |
-| Testing | Jest, Supertest, React Testing Library | backend 182 tests, frontend 145 tests |
+| Testing | Jest, Supertest, React Testing Library | backend 182 tests, frontend 143 tests |
 
 Data flow: **React (port 3000) → CRA dev proxy → Express API (port 5000) → MySQL (port 3306)**. React never connects to MySQL directly.
 
@@ -125,23 +125,28 @@ Two tables imported from legacy RETS MLS dumps (~55,000 properties, ~13,000 open
 ```
 frontend/src/
 ├── api/          client.js (fetch wrappers, cancellation, error normalization)
-├── components/   PropertyCard, PropertyFilters, SortControls, Pagination,
-│                 PropertyImageCarousel, PropertyImageGallery, PropertyMap,
-│                 OpenHouseSchedule, SiteHeader, ErrorBoundary
-├── pages/        ListingsPage, PropertyDetailPage, FavoritesPage,
-│                 OpenHouseCalendarPage, NaturalSearchPage
-├── hooks/        useFavorites (localStorage-backed favorites context)
-└── utils/        property.js (photo parsing, price/number formatting)
+├── components/   PropertyCard, PropertyFilters (filter drawer), SortControls, Pagination,
+│                 SearchMap (Leaflet price pins), PropertyImageCarousel,
+│                 PropertyImageGallery, PropertyMap, OpenHouseSchedule,
+│                 MlsNotice, FadeImage, SiteHeader, ErrorBoundary
+├── pages/        ListingsPage (search: description box, filters, list and map),
+│                 PropertyDetailPage, FavoritesPage, OpenHouseCalendarPage
+├── hooks/        useFavorites (saved homes in localStorage), useSearchMemory,
+│                 useRecentSearches
+└── utils/        property.js (photo parsing, formatting, filter labels),
+                  transition.js (View Transitions helper)
 ```
 
-Routes: `/` listings, `/property/:id` detail, `/favorites`, `/openhouses` calendar, `/search/natural` smart search.
+Routes: `/` search (plain-language box, filters, list and map), `/property/:id` detail, `/favorites` saved homes, `/openhouses` calendar. `/search/natural` redirects to `/`.
 
 ## Known issues & future improvements
 
 - **Data quality (inherited, handled defensively):** `L_Photos` is not always valid JSON; prices/beds/baths can be null; lat/lng can be missing (map renders conditionally); city casing is inconsistent (all queries normalize); `OpenHouseRemarks` lives inside the `all_data` JSON blob; photo URLs expire over time — request fresh tables before the final presentation (see [docs/week-12-presentation.md](docs/week-12-presentation.md)). Checked on 2026-12-06 against the current tables: every listing's first photo still loads, but for most recent listings the remaining gallery photos already return 404 and fall back to the "Photo unavailable" placeholder.
 - The CRA dev server prints upstream webpack middleware deprecation notices; they don't affect the production build. `npm audit` reports findings in CRA's dependency tree; remediation is upstream.
 - Deep pagination uses `LIMIT/OFFSET`; cursor pagination would scale better.
-- Natural language search was verified against the live Claude API on 2026-12-06 (the default `claude-sonnet-5` and a `claude-haiku-4-5` override). It returns the first 20 matches; that page has no pagination or sorting yet.
+- The search map shows only the homes on the current page of results. It cannot search by map area yet; that needs a bounding-box filter in `GET /api/properties`.
+- Natural language search was verified against the live Claude API on 2026-12-10 with the default `claude-sonnet-5`. The frontend uses the filters Claude returns to run the normal search, so the results sort and paginate; each description costs one Claude API call.
+- Frontend statement coverage is about 81%: `SearchMap.js` and `utils/transition.js` need a real browser (Leaflet, View Transitions) and are not covered by the Jest tests.
 - Open houses: about 10% of the events reference listings that are not in `rets_property`. The calendar still shows them as "Address unavailable", and opening one leads to the "Property not found" page. The dump's open houses cluster around its export date (13,000+ in one month, 6,000+ on one day), so the calendar previews three events per day and pages the rest in a day list; `GET /api/openhouses` still returns every event in the range with its full `all_data` blob (about 24 MB for that month), which a deployed version should trim.
 - Deployment is documented but not performed — see [docs/deployment.md](docs/deployment.md).
 

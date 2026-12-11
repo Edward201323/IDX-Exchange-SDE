@@ -6,13 +6,16 @@ import PropertyMap from '../components/PropertyMap';
 import OpenHouseSchedule from '../components/OpenHouseSchedule';
 import MlsNotice from '../components/MlsNotice';
 import useFavorites from '../hooks/useFavorites';
-import { dateLabel, homeTypeLabel, listingStatus, numberLabel, priceLabel } from '../utils/property';
+import usePageTitle from '../hooks/usePageTitle';
+import { dateLabel, homeTypeLabel, listingStatus, numberLabel, priceLabel, unitLabel } from '../utils/property';
 import { supportsViewTransitions, viewTransition } from '../utils/transition';
 
 function text(value) { return typeof value === 'string' && value.trim() ? value.trim() : ''; }
 // "CentralAir,ForcedAir" → "Central air, Forced air"
 function listLabel(value) { return text(value).split(',').map(homeTypeLabel).filter(Boolean).join(', '); }
 function positive(value) { return Number.isFinite(Number(value)) && Number(value) > 0; }
+// MLS placeholders that say nothing: "None" for a view, "Other - OTHR" or "Not Listed" for a subdivision.
+function blank(value) { return /^(none|n\/?a|not (listed|applicable)|unknown|other( - othr)?)$/i.test(value.trim()); }
 
 // Only facts the listing actually carries; an empty MLS field is left out rather than shown as a dash.
 function factsFor(property) {
@@ -27,8 +30,8 @@ function factsFor(property) {
     ['HOA fee', fee],
     ['Cooling', listLabel(property.Cooling)],
     ['Heating', listLabel(property.Heating)],
-    ['View', listLabel(property.View)],
-    ['Subdivision', text(property.SubdivisionName)],
+    ['View', blank(text(property.View)) ? '' : listLabel(property.View)],
+    ['Subdivision', blank(text(property.SubdivisionName)) ? '' : text(property.SubdivisionName)],
     ['Listed', dateLabel(property.ListingContractDate)],
     ['Days on market', property.DaysOnMarket === null || property.DaysOnMarket === undefined ? '' : numberLabel(property.DaysOnMarket, '')],
     ['MLS number', text(property.L_DisplayId)],
@@ -100,6 +103,7 @@ function Detail({ id }) {
   }
 
   const property = state.property;
+  usePageTitle(property ? property.L_Address || 'Listing' : state.status === 'error' ? 'Listing unavailable' : 'Listing');
   const status = property ? listingStatus(property) : null;
   const facts = property ? factsFor(property) : [];
   return <main className="page detail-page"><Link className="back-link" to="/" onClick={back}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>Back to listings</Link>
@@ -115,8 +119,8 @@ function Detail({ id }) {
               <p className="detail-status">{status && <span className={`status-pill status-${status.tone}`}>{status.label}</span>}<span>For sale</span></p>
             </div>
             <dl className="detail-stats">
-              <div><dt>beds</dt><dd>{numberLabel(property.L_Keyword2)}</dd></div>
-              <div><dt>baths</dt><dd>{numberLabel(property.LM_Dec_3)}</dd></div>
+              <div><dt>{unitLabel(property.L_Keyword2, 'bed')}</dt><dd>{numberLabel(property.L_Keyword2)}</dd></div>
+              <div><dt>{unitLabel(property.LM_Dec_3, 'bath')}</dt><dd>{numberLabel(property.LM_Dec_3)}</dd></div>
               <div><dt>sq ft</dt><dd>{numberLabel(property.LM_Int2_3)}</dd></div>
             </dl>
           </header>

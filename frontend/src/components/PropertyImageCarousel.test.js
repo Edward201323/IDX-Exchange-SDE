@@ -27,14 +27,21 @@ test('filters invalid entries and hides arrows for one usable photo', () => {
   expect(screen.getByText('1 / 1')).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
-test('broken image has a fallback while other photos remain usable', () => {
+test('a photo that fails to load drops out of the rotation; the placeholder shows only when none load', () => {
   render(<PropertyImageCarousel photos={photos} address="Home" />);
   fireEvent.error(screen.getByRole('img'));
-  expect(screen.getByText('Photo unavailable')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Next photo' }));
   expect(screen.getByRole('img')).toHaveAttribute('src', 'https://example.com/two.jpg');
+  expect(screen.getByText('1 / 2')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Previous photo' }));
+  expect(screen.getByRole('img')).toHaveAttribute('src', 'https://example.com/three.jpg');
+  expect(screen.getByText('2 / 2')).toBeInTheDocument();
+  fireEvent.error(screen.getByRole('img'));
+  expect(screen.getByRole('img')).toHaveAttribute('src', 'https://example.com/two.jpg');
+  expect(screen.getByText('1 / 1')).toBeInTheDocument();
+  expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  fireEvent.error(screen.getByRole('img'));
   expect(screen.getByText('Photo unavailable')).toBeInTheDocument();
+  expect(screen.queryByRole('img')).not.toBeInTheDocument();
 });
 test('card resets the photo selection when its listing or photo data changes', () => {
   const { rerender } = render(<PropertyCard property={{ L_ListingID: '1', L_Photos: photos }} />);

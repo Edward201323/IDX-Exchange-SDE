@@ -116,3 +116,8 @@ export function filterLabels(filters) {
     has('maxYearBuilt') && ['maxYearBuilt', `Built ${filters.maxYearBuilt} or earlier`],
   ].filter(Boolean).map(([key, label]) => ({ key, label }));
 }
+
+// "1 bed", "3 beds", "2.5 baths": the unit agrees with the number; unknown counts read as plural.
+export function unitLabel(value, singular, plural = `${singular}s`) {
+  return Number(value) === 1 ? singular : plural;
+}

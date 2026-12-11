@@ -9,7 +9,9 @@ import FavoritesPage from './pages/FavoritesPage';
 import OpenHouseCalendarPage from './pages/OpenHouseCalendarPage';
 
 export default function App() {
-  return <ErrorBoundary><FavoritesProvider><SearchMemoryProvider><SiteHeader /><Routes>
+  return <ErrorBoundary><FavoritesProvider><SearchMemoryProvider>
+    <a className="skip-link" href="#content">Skip to content</a>
+    <SiteHeader /><div id="content" tabIndex={-1}><Routes>
     <Route path="/" element={<ListingsPage />} />
     <Route path="/property/:id" element={<PropertyDetailPage />} />
     <Route path="/favorites" element={<FavoritesPage />} />
@@ -17,5 +19,5 @@ export default function App() {
     {/* Plain-language search now lives on the search page itself. */}
     <Route path="/search/natural" element={<Navigate to="/" replace />} />
     <Route path="*" element={<main className="page empty-state"><h1>Page not found</h1><Link to="/">Return to listings</Link></main>} />
-  </Routes></SearchMemoryProvider></FavoritesProvider></ErrorBoundary>;
+  </Routes></div></SearchMemoryProvider></FavoritesProvider></ErrorBoundary>;
 }

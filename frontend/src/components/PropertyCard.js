@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { Link, useNavigate } from 'react-router-dom';
 import PropertyImageCarousel from './PropertyImageCarousel';
 import useFavorites from '../hooks/useFavorites';
-import { homeTypeLabel, listingStatus, numberLabel, priceLabel } from '../utils/property';
+import { homeTypeLabel, listingStatus, numberLabel, priceLabel, unitLabel } from '../utils/property';
 import { isReturnTarget, nameSharedPhoto, supportsViewTransitions, viewTransition } from '../utils/transition';
 
 export default function PropertyCard({ property, highlighted = false, onHover }) {
@@ -43,8 +43,8 @@ export default function PropertyCard({ property, highlighted = false, onHover })
           {type && <span className="property-type">{type}</span>}
         </div>
         <dl className="property-facts">
-          <div><dt>beds</dt><dd>{numberLabel(property.L_Keyword2)}</dd></div>
-          <div><dt>baths</dt><dd>{numberLabel(property.LM_Dec_3)}</dd></div>
+          <div><dt>{unitLabel(property.L_Keyword2, 'bed')}</dt><dd>{numberLabel(property.L_Keyword2)}</dd></div>
+          <div><dt>{unitLabel(property.LM_Dec_3, 'bath')}</dt><dd>{numberLabel(property.LM_Dec_3)}</dd></div>
           <div><dt>sq ft</dt><dd>{numberLabel(property.LM_Int2_3)}</dd></div>
         </dl>
         <h3><Link className="property-detail-link" to={href} state={state} onClick={open}><span>{address}</span></Link></h3>

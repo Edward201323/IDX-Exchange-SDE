@@ -14,13 +14,24 @@ export default function PropertyImageGallery({ photos, address }) {
   const trigger = useRef(null);
   const dialog = useRef(null);
   const touchStart = useRef(null);
-  const photo = urls[index];
-  // The mosaic shows up to four more photos beside the main one.
-  const tiles = urls.length >= 5 ? 4 : urls.length >= 3 ? 2 : urls.length - 1;
+  const stepRef = useRef(() => {});
+
+  // Photo URLs in the MLS export expire. A photo that fails to load is dropped, so the mosaic,
+  // the count and the full-screen viewer only cover photos that exist. If none load, the first
+  // one is kept as the single entry so the placeholder has somewhere to show.
+  const usable = urls.filter(url => !failed[url]);
+  const list = usable.length ? usable : urls.slice(0, 1);
+  const photo = [...urls.slice(index), ...urls.slice(0, index)].find(url => list.includes(url));
+  const position = list.indexOf(photo);
+  // The mosaic shows up to four more photos beside the main one. They load eagerly even where the
+  // layout hides them (phones), because loading them is also how dead photos are found.
+  const tileCount = usable.length >= 5 ? 4 : usable.length >= 3 ? 2 : Math.max(usable.length - 1, 0);
+  const tiles = usable.filter(url => url !== photo).slice(0, tileCount);
 
   function show() { setClosing(false); setOpen(true); }
   function close() { setOpen(false); setClosing(true); }
-  function step(direction) { setIndex(current => (current + direction + urls.length) % urls.length); }
+  function step(direction) { setIndex(urls.indexOf(list[(position + direction + list.length) % list.length])); }
+  useEffect(() => { stepRef.current = step; });
 
   useEffect(() => {
     if (!closing) return undefined;
@@ -38,7 +49,7 @@ export default function PropertyImageGallery({ photos, address }) {
       if (event.key === 'Escape') { setOpen(false); setClosing(true); }
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
-        setIndex(current => (current + (event.key === 'ArrowLeft' ? -1 : 1) + urls.length) % urls.length);
+        stepRef.current(event.key === 'ArrowLeft' ? -1 : 1);
       }
       // Keep keyboard focus in the modal until it closes.
       if (event.key === 'Tab') {
@@ -54,39 +65,40 @@ export default function PropertyImageGallery({ photos, address }) {
       document.body.style.overflow = previousOverflow;
       opener?.focus();
     };
-  }, [open, urls.length]);
+  }, [open]);
 
+  const fail = url => setFailed(current => ({ ...current, [url]: true }));
   function picture(large) {
     return photo && !failed[photo]
-      ? <FadeImage key={photo} src={photo} alt={`${address}, view ${index + 1}`} fetchpriority={large ? undefined : 'high'} onError={() => setFailed(current => ({ ...current, [photo]: true }))} />
+      ? <FadeImage key={photo} src={photo} alt={`${address}, view ${position + 1}`} fetchpriority={large ? undefined : 'high'} onError={() => fail(photo)} />
       : <div className="photo-placeholder">Photo unavailable</div>;
   }
 
-  return <section className="gallery" data-tiles={Math.max(tiles, 0)} aria-label={`Photos of ${address}`}>
+  return <section className="gallery" data-tiles={tiles.length} aria-label={`Photos of ${address}`}>
     <button ref={trigger} className="gallery-main" disabled={!urls.length} onClick={show} aria-label="Open full-screen photos">{picture(false)}</button>
-    {urls.slice(1, 1 + Math.max(tiles, 0)).map((url, offset) => {
-      const i = offset + 1;
-      return <button key={`${url}-${i}`} className="gallery-tile" aria-label={`Show photo ${i + 1}`} aria-pressed={index === i} onClick={() => { setIndex(i); show(); }}>
-        {failed[url] ? <span>Photo {i + 1} unavailable</span> : <FadeImage src={url} alt={`Thumbnail ${i + 1}`} loading="lazy" onError={() => setFailed(current => ({ ...current, [url]: true }))} />}
+    {tiles.map(url => {
+      const number = urls.indexOf(url) + 1;
+      return <button key={url} className="gallery-tile" aria-label={`Show photo ${number}`} onClick={() => { setIndex(number - 1); show(); }}>
+        <FadeImage src={url} alt={`Thumbnail ${number}`} onError={() => fail(url)} />
       </button>;
     })}
-    {urls.length > 0 && <p className="gallery-count">{index + 1} / {urls.length}</p>}
-    {urls.length > 1 && <button className="gallery-all secondary-button" onClick={show}>See all {urls.length} photos</button>}
+    {photo && <p className="gallery-count">{position + 1} / {list.length}</p>}
+    {list.length > 1 && <button className="gallery-all secondary-button" onClick={show}>See all {list.length} photos</button>}
     {(open || closing) && <div className={`lightbox-backdrop${open ? '' : ' is-closing'}`} aria-hidden={open ? undefined : true}
       onClick={event => { if (open && event.target === event.currentTarget) close(); }}>
       <div ref={dialog} role="dialog" aria-modal="true" aria-label={`Full-screen photos of ${address}`} className="lightbox"
         onTouchStart={event => { touchStart.current = event.touches[0]?.clientX ?? null; }}
         onTouchEnd={event => {
           const end = event.changedTouches[0]?.clientX;
-          if (touchStart.current !== null && end !== undefined && urls.length > 1 && Math.abs(end - touchStart.current) > 48) step(end < touchStart.current ? 1 : -1);
+          if (touchStart.current !== null && end !== undefined && list.length > 1 && Math.abs(end - touchStart.current) > 48) step(end < touchStart.current ? 1 : -1);
           touchStart.current = null;
         }}>
         <button className="lightbox-close" onClick={close}>Close photos</button>
         <div className="lightbox-stage">{picture(true)}</div>
         <div className="lightbox-controls">
-          {urls.length > 1 && <button onClick={() => step(-1)}>Previous photo</button>}
-          <span aria-live="polite">{index + 1} / {urls.length}</span>
-          {urls.length > 1 && <button onClick={() => step(1)}>Next photo</button>}
+          {list.length > 1 && <button onClick={() => step(-1)}>Previous photo</button>}
+          <span aria-live="polite">{position + 1} / {list.length}</span>
+          {list.length > 1 && <button onClick={() => step(1)}>Next photo</button>}
         </div>
       </div>
     </div>}

@@ -10,7 +10,8 @@ import FadeImage from '../components/FadeImage';
 import MlsNotice from '../components/MlsNotice';
 import useSearchMemory from '../hooks/useSearchMemory';
 import useRecentSearches from '../hooks/useRecentSearches';
-import { filterLabels, latestUpdate, numberLabel, parsePhotos, priceLabel, propertyKey } from '../utils/property';
+import usePageTitle from '../hooks/usePageTitle';
+import { filterLabels, latestUpdate, numberLabel, parsePhotos, priceLabel, propertyKey, unitLabel } from '../utils/property';
 
 const ITEMS_PER_PAGE = 20;
 const SKELETONS = Array.from({ length: 6 }, (_, i) => i);
@@ -23,7 +24,7 @@ function MapPreview({ property, onClose }) {
     <div className="map-preview-photo">{photo ? <FadeImage src={photo} alt="" /> : null}</div>
     <div className="map-preview-body">
       <p className="property-price">{priceLabel(property.L_SystemPrice)}</p>
-      <p className="map-preview-facts">{numberLabel(property.L_Keyword2)} beds, {numberLabel(property.LM_Dec_3)} baths, {numberLabel(property.LM_Int2_3)} sq ft</p>
+      <p className="map-preview-facts">{numberLabel(property.L_Keyword2)} {unitLabel(property.L_Keyword2, 'bed')}, {numberLabel(property.LM_Dec_3)} {unitLabel(property.LM_Dec_3, 'bath')}, {numberLabel(property.LM_Int2_3)} sq ft</p>
       <Link className="map-preview-link" to={`/property/${encodeURIComponent(property.L_ListingID)}`} state={{ listing: property, fromResults: true }}>{address}</Link>
     </div>
     <button type="button" className="map-preview-close" aria-label="Close preview" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
@@ -31,6 +32,7 @@ function MapPreview({ property, onClose }) {
 }
 
 export default function ListingsPage() {
+  usePageTitle('Search homes');
   const memory = useSearchMemory();
   // Coming back from a listing: start from what was on screen, then refresh quietly.
   const [remembered] = useState(() => memory?.current ?? null);
@@ -154,7 +156,6 @@ export default function ListingsPage() {
 
   return (
     <>
-      <a className="skip-link" href="#listings">Skip to listings</a>
       <main className="search-page">
         <h1 className="sr-only">Find a home</h1>
         <div ref={barWrap} className="filter-bar-wrap">
