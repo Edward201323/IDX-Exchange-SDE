@@ -8,14 +8,14 @@ import MlsNotice from '../components/MlsNotice';
 import useFavorites from '../hooks/useFavorites';
 import usePageTitle from '../hooks/usePageTitle';
 import { dateLabel, homeTypeLabel, listingStatus, numberLabel, priceLabel, unitLabel } from '../utils/property';
-import { supportsViewTransitions, viewTransition } from '../utils/transition';
+import { rememberListing, routeRendered, supportsViewTransitions, viewTransition } from '../utils/transition';
 
 function text(value) { return typeof value === 'string' && value.trim() ? value.trim() : ''; }
 // "CentralAir,ForcedAir" → "Central air, Forced air"
 function listLabel(value) { return text(value).split(',').map(homeTypeLabel).filter(Boolean).join(', '); }
 function positive(value) { return Number.isFinite(Number(value)) && Number(value) > 0; }
 // MLS placeholders that say nothing: "None" for a view, "Other - OTHR" or "Not Listed" for a subdivision.
-function blank(value) { return /^(none|n\/?a|not (listed|applicable)|unknown|other( - othr)?)$/i.test(value.trim()); }
+function blank(value) { return /^(none|n\/?a|not (listed|applicable)(-\d+)?|unknown|other( - othr)?)$/i.test(value.trim()); }
 
 // Only facts the listing actually carries; an empty MLS field is left out rather than shown as a dash.
 function factsFor(property) {
@@ -45,10 +45,10 @@ function AgentCard({ property }) {
   const agent = text(property.ListAgentFullName) || [text(property.LA1_UserFirstName), text(property.LA1_UserLastName)].filter(Boolean).join(' ');
   const office = text(property.LO1_OrganizationName);
   // Only well-formed contact details become links.
-  const email = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(text(property.ListAgentEmail)) ? text(property.ListAgentEmail) : '';
+  const email = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(text(property.ListAgentEmail)) ? text(property.ListAgentEmail) : '';
   const phone = /^[0-9+().\-\s]{7,20}$/.test(text(property.ListAgentDirectPhone)) ? text(property.ListAgentDirectPhone) : '';
   const place = [property.L_Address, property.L_City, property.L_State].filter(Boolean).join(', ');
-  const mail = (subject, body) => `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const mail = (subject, body) => `mailto:${encodeURIComponent(email).replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   return <aside id="contact" className="agent-card" aria-labelledby="agent-title">
     <h2 id="agent-title" tabIndex={-1}>Contact the listing agent</h2>
     <p className="agent-name">{agent || 'Listing agent'}</p>
@@ -70,13 +70,20 @@ function Detail({ id }) {
   const navigate = useNavigate();
   // Arriving from a card, the listing is already in hand: paint it now and refresh below.
   const preview = location.state?.listing?.L_ListingID === id ? location.state.listing : null;
+  // A card on the Saved page only carries the dozen fields saved with it. That is enough for the
+  // photo, price and address, but not to claim the listing has no description, map or agent.
+  const previewIsPartial = Boolean(preview) && !('L_Remarks' in preview);
   const cameFromResults = location.state?.fromResults === true;
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState(preview ? { status: 'success', property: preview } : { status: 'loading' });
+  const [state, setState] = useState(preview ? { status: 'success', property: preview, partial: previewIsPartial } : { status: 'loading' });
   const [houses, setHouses] = useState({ status: 'loading' });
 
   // A new listing always starts at the top; set before paint so the page transition lands there.
-  useLayoutEffect(() => { document.documentElement.scrollTop = 0; }, [id]);
+  useLayoutEffect(() => {
+    document.documentElement.scrollTop = 0;
+    rememberListing(id);
+    routeRendered();
+  }, [id]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -85,8 +92,8 @@ function Detail({ id }) {
     fetchPropertyDetail(id, { signal: controller.signal }).then(property => {
       if (!controller.signal.aborted) setState({ status: 'success', property });
     }).catch(error => {
-      // A failed refresh keeps the copy already on screen.
-      if (!controller.signal.aborted) setState(current => (current.property ? current : { status: 'error', error: error.message }));
+      // A failed refresh keeps a complete copy already on screen; a partial one cannot stand in for the listing.
+      if (!controller.signal.aborted) setState(current => (current.property && !current.partial ? current : { status: 'error', error: error.message }));
     });
     fetchOpenHouses(id, { signal: controller.signal }).then(events => {
       if (!controller.signal.aborted) setHouses({ status: 'success', events });
@@ -103,6 +110,8 @@ function Detail({ id }) {
   }
 
   const property = state.property;
+  const partial = state.partial === true;
+  const forSale = property ? /^(active)?$/i.test(String(property.StandardStatus || property.L_Status || '').trim()) : false;
   usePageTitle(property ? property.L_Address || 'Listing' : state.status === 'error' ? 'Listing unavailable' : 'Listing');
   const status = property ? listingStatus(property) : null;
   const facts = property ? factsFor(property) : [];
@@ -116,7 +125,7 @@ function Detail({ id }) {
           <header className="detail-heading">
             <div>
               <p className="property-price">{priceLabel(property.L_SystemPrice)}</p>
-              <p className="detail-status">{status && <span className={`status-pill status-${status.tone}`}>{status.label}</span>}<span>For sale</span></p>
+              <p className="detail-status">{status && <span className={`status-pill status-${status.tone}`}>{status.label}</span>}{forSale && <span>For sale</span>}</p>
             </div>
             <dl className="detail-stats">
               <div><dt>{unitLabel(property.L_Keyword2, 'bed')}</dt><dd>{numberLabel(property.L_Keyword2)}</dd></div>
@@ -126,25 +135,28 @@ function Detail({ id }) {
           </header>
           <h1>{property.L_Address || 'Address unavailable'}</h1>
           <p className="detail-location">{[property.L_City, property.L_State, property.L_Zip].filter(Boolean).join(', ')}</p>
+          {partial && <p role="status">Loading the rest of this listing…</p>}
+          {!partial && <>
           <section><h2>About this home</h2><p className="property-remarks">{property.L_Remarks || 'No description available.'}</p></section>
           {facts.length > 0 && <section><h2>Facts</h2><dl className="detail-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>}
           {houses.status === 'loading' && <p role="status">Loading open houses…</p>}
           {houses.status === 'error' && <div role="alert" className="inline-error"><p>Unable to load open houses: {houses.error}</p><button className="secondary-button" onClick={() => setAttempt(value => value + 1)}>Retry open houses</button></div>}
           {houses.status === 'success' && <OpenHouseSchedule events={houses.events} />}
           <section><h2>Location</h2><PropertyMap latitude={property.LMD_MP_Latitude} longitude={property.LMD_MP_Longitude} /></section>
+          </>}
         </div>
-        <AgentCard property={property} />
+        {!partial && <AgentCard property={property} />}
       </div>
       {/* Small screens: the agent card sits far down the page, so keep a way to reach it in view. */}
-      <div className="contact-bar">
+      {!partial && <div className="contact-bar">
         <p className="property-price">{priceLabel(property.L_SystemPrice)}</p>
         <button type="button" className="primary-button" onClick={() => {
           const heading = document.getElementById('agent-title');
           heading?.scrollIntoView?.({ block: 'center', behavior: supportsViewTransitions() ? 'smooth' : 'auto' });
           heading?.focus({ preventScroll: true });
         }}>Contact agent</button>
-      </div>
-      <MlsNotice broker={text(property.LO1_OrganizationName)} mlsNumber={text(property.L_DisplayId)} updated={property.ModificationTimestamp} />
+      </div>}
+      {!partial && <MlsNotice broker={text(property.LO1_OrganizationName)} mlsNumber={text(property.L_DisplayId)} updated={property.ModificationTimestamp} />}
     </>}
   </main>;
 }

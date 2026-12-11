@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { cleanFilters } from '../api/client';
+import { lockScroll } from '../utils/scrollLock';
 
 const emptyFilters = { city: '', zipcode: '', minPrice: '', maxPrice: '', beds: '', baths: '', minYearBuilt: '', maxYearBuilt: '' };
 
 // The exact filters behind a search, in a drawer opened from the search bar. A plain-language
 // search fills these in, so the drawer always shows what the results are filtered by.
-export default function PropertyFilters({ onSearch, onClear, initialFilters }) {
+const BED_OPTIONS = [0, 1, 2, 3, 4, 5, 6];
+const BATH_OPTIONS = [1, 1.5, 2, 2.5, 3, 4, 5];
+// A described search can apply a value the menu does not list (8+ beds); show it rather than "Any".
+function withApplied(options, value) {
+  const number = Number(value);
+  return String(value).trim() !== '' && Number.isFinite(number) && !options.includes(number) ? [...options, number].sort((a, b) => a - b) : options;
+}
+
+export default function PropertyFilters({ onSearch, onClear, onOpen, initialFilters }) {
   const [filters, setFilters] = useState(() => ({ ...emptyFilters, ...initialFilters }));
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
@@ -16,8 +25,7 @@ export default function PropertyFilters({ onSearch, onClear, initialFilters }) {
   useEffect(() => {
     if (!open) return undefined;
     const opener = toggle.current;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlock = lockScroll();
     drawer.current?.querySelector('input, select')?.focus();
     function onKey(event) {
       if (event.key === 'Escape') setOpen(false);
@@ -32,7 +40,7 @@ export default function PropertyFilters({ onSearch, onClear, initialFilters }) {
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
+      unlock();
       opener?.focus();
     };
   }, [open]);
@@ -43,6 +51,15 @@ export default function PropertyFilters({ onSearch, onClear, initialFilters }) {
   }
   function submit(event) {
     event.preventDefault();
+    // Number fields accept forms like "1e5" or ".5" that the API rejects, so check the plain format here.
+    if ([filters.minPrice, filters.maxPrice].some(value => String(value).trim() && !/^\d+(\.\d{1,2})?$/.test(String(value).trim()))) {
+      setError('Enter prices as plain numbers, like 750000.');
+      return;
+    }
+    if ([filters.minYearBuilt, filters.maxYearBuilt].some(value => String(value).trim() && !/^\d{1,4}$/.test(String(value).trim()))) {
+      setError('Enter years as four digits, like 1995.');
+      return;
+    }
     if (filters.minPrice && filters.maxPrice && Number(filters.minPrice) > Number(filters.maxPrice)) {
       setError('Minimum price must not exceed maximum price.');
       return;
@@ -63,7 +80,7 @@ export default function PropertyFilters({ onSearch, onClear, initialFilters }) {
   }
   return (
     <form className={`filter-form${open ? ' is-open' : ''}`} onSubmit={submit} aria-label="Property filters">
-      <button type="button" ref={toggle} className="filter-toggle" aria-expanded={open} aria-controls="filter-drawer" onClick={() => setOpen(true)}>
+      <button type="button" ref={toggle} className="filter-toggle" aria-expanded={open} aria-controls="filter-drawer" onClick={() => { setOpen(true); onOpen?.(); }}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg>
         <span>Filters</span>{count > 0 && <span className="filter-count" aria-label={`${count} applied`}>{count}</span>}
       </button>
@@ -77,8 +94,8 @@ export default function PropertyFilters({ onSearch, onClear, initialFilters }) {
           <label className="field">Maximum price<input name="maxPrice" type="number" min="0" max="2147483647" step="0.01" value={filters.maxPrice} onChange={change} placeholder="No maximum" /></label>
         </div>
         <div className="field-pair">
-          <label className="field">Beds<select name="beds" value={filters.beds} onChange={change}><option value="">Any</option>{[0, 1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n}+</option>)}</select></label>
-          <label className="field">Baths<select name="baths" value={filters.baths} onChange={change}><option value="">Any</option>{[1, 1.5, 2, 2.5, 3, 4, 5].map(n => <option key={n} value={n}>{n}+</option>)}</select></label>
+          <label className="field">Beds<select name="beds" value={filters.beds} onChange={change}><option value="">Any</option>{withApplied(BED_OPTIONS, filters.beds).map(n => <option key={n} value={n}>{n}+</option>)}</select></label>
+          <label className="field">Baths<select name="baths" value={filters.baths} onChange={change}><option value="">Any</option>{withApplied(BATH_OPTIONS, filters.baths).map(n => <option key={n} value={n}>{n}+</option>)}</select></label>
         </div>
         <div className="field-pair">
           <label className="field">Built from<input name="minYearBuilt" type="number" min="0" max="9999" step="1" value={filters.minYearBuilt} onChange={change} placeholder="Any year" /></label>

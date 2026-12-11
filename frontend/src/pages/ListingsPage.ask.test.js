@@ -81,3 +81,33 @@ test('an empty description does nothing', async () => {
   describe_('   ');
   expect(fetchNaturalSearch).not.toHaveBeenCalled();
 });
+
+test('opening Filters while a description is being read cancels it, so the draft is not replaced', async () => {
+  let resolve;
+  fetchNaturalSearch.mockReturnValue(new Promise(r => { resolve = r; }));
+  fetchProperties.mockResolvedValue(page('Everything Lane'));
+  render();
+  await screen.findByText('Everything Lane');
+  describe_('3 bed in Beverly Hills under $800k');
+  fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+  expect(fetchNaturalSearch.mock.calls[0][1].signal.aborted).toBe(true);
+  expect(screen.getByRole('status')).toHaveTextContent('Showing 1-1 of 1 properties');
+  fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Tustin' } });
+  await act(async () => { resolve(understood); });
+  expect(screen.getByLabelText('City')).toHaveValue('Tustin');
+  expect(fetchProperties).toHaveBeenCalledTimes(1);
+});
+
+test('a hand-made filter change clears the description it no longer matches; a zero price reads as $0', async () => {
+  fetchNaturalSearch.mockResolvedValue(understood);
+  fetchProperties.mockResolvedValue(page('Some Home'));
+  render();
+  await screen.findByText('Some Home');
+  describe_('3 bed in Beverly Hills under $800k');
+  await screen.findByRole('button', { name: 'Remove filter: 3+ beds' });
+  expect(screen.getByLabelText('Describe a home')).toHaveValue('3 bed in Beverly Hills under $800k');
+  fireEvent.change(screen.getByLabelText('Minimum price'), { target: { value: '0' } });
+  fireEvent.click(screen.getByRole('button', { name: /Search properties/ }));
+  expect(await screen.findByRole('button', { name: 'Remove filter: From $0' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Describe a home')).toHaveValue('');
+});

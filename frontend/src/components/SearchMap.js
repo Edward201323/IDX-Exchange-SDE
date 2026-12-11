@@ -56,6 +56,12 @@ export default function SearchMap({ properties, activeKey, selectedKey, onSelect
       });
       marker.on('click', event => { L.DomEvent.stopPropagation(event); select.current?.(key); });
       marker.addTo(layer);
+      // Leaflet makes the pin a focusable button but only answers the mouse; answer the keyboard too.
+      marker.getElement()?.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        select.current?.(key);
+      });
       placed.set(key, marker);
       points.push(point);
     }

@@ -105,11 +105,13 @@ export function latestUpdate(properties) {
 // One short label per applied search filter, e.g. { key: 'beds', label: '3+ beds' }.
 export function filterLabels(filters) {
   const has = key => filters[key] !== undefined && filters[key] !== null && String(filters[key]).trim() !== '';
+  // Not priceLabel: a $0 bound is a real filter value, not a missing listing price.
+  const money = value => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(value));
   return [
     has('city') && ['city', String(filters.city).trim().replace(/(^|[\s-])([a-z])/g, (_, gap, letter) => gap + letter.toUpperCase())],
     has('zipcode') && ['zipcode', `ZIP ${filters.zipcode}`],
-    has('minPrice') && ['minPrice', `From ${priceLabel(filters.minPrice)}`],
-    has('maxPrice') && ['maxPrice', `Up to ${priceLabel(filters.maxPrice)}`],
+    has('minPrice') && ['minPrice', `From ${money(filters.minPrice)}`],
+    has('maxPrice') && ['maxPrice', `Up to ${money(filters.maxPrice)}`],
     has('beds') && ['beds', `${filters.beds}+ beds`],
     has('baths') && ['baths', `${filters.baths}+ baths`],
     has('minYearBuilt') && ['minYearBuilt', `Built ${filters.minYearBuilt} or later`],

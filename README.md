@@ -14,7 +14,7 @@ A Zillow/Redfin-style property search experience backed by real MLS data: a sear
 | Backend | Node.js + Express | Node ≥22 (tested on v22.23.2), Express ^5.3.0 |
 | Database | MySQL 8 in Docker | mysql2 ^3.24.5 driver |
 | AI | Anthropic Claude API | @anthropic-ai/sdk ^1.15.0, model `claude-sonnet-5` |
-| Testing | Jest, Supertest, React Testing Library | backend 182 tests, frontend 143 tests |
+| Testing | Jest, Supertest, React Testing Library | backend 182 tests, frontend 150 tests |
 
 Data flow: **React (port 3000) → CRA dev proxy → Express API (port 5000) → MySQL (port 3306)**. React never connects to MySQL directly.
 
@@ -146,7 +146,7 @@ Routes: `/` search (plain-language box, filters, list and map), `/property/:id` 
 - Deep pagination uses `LIMIT/OFFSET`; cursor pagination would scale better.
 - The search map shows only the homes on the current page of results. It cannot search by map area yet; that needs a bounding-box filter in `GET /api/properties`.
 - Natural language search was verified against the live Claude API on 2026-12-10 with the default `claude-sonnet-5`. The frontend uses the filters Claude returns to run the normal search, so the results sort and paginate; each description costs one Claude API call.
-- Frontend statement coverage is about 81%: `SearchMap.js` and `utils/transition.js` need a real browser (Leaflet, View Transitions) and are not covered by the Jest tests.
+- Frontend statement coverage is about 82%: `SearchMap.js` and `utils/transition.js` need a real browser (Leaflet, View Transitions) and are not covered by the Jest tests.
 - Open houses: about 10% of the events reference listings that are not in `rets_property`. The calendar still shows them as "Address unavailable", and opening one leads to the "Property not found" page. The dump's open houses cluster around its export date (13,000+ in one month, 6,000+ on one day), so the calendar previews three events per day and pages the rest in a day list; `GET /api/openhouses` still returns every event in the range with its full `all_data` blob (about 24 MB for that month), which a deployed version should trim.
 - Deployment is documented but not performed — see [docs/deployment.md](docs/deployment.md).
 

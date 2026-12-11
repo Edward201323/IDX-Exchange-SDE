@@ -21,14 +21,14 @@ export default function PropertyCard({ property, highlighted = false, onHover })
 
   // Coming back from this listing: its photo is the landing spot for the shared-element morph.
   useLayoutEffect(() => {
-    if (isReturnTarget(property.L_ListingID)) nameSharedPhoto(card.current?.querySelector('.property-photo'));
+    if (isReturnTarget(property.L_ListingID)) nameSharedPhoto(card.current?.querySelector('.property-photo') ?? null);
   }, [property.L_ListingID]);
 
   function open(event) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!supportsViewTransitions()) return;
     event.preventDefault();
-    nameSharedPhoto(card.current?.querySelector('.property-photo'), property.L_ListingID);
+    nameSharedPhoto(card.current?.querySelector('.property-photo') ?? null);
     viewTransition(() => navigate(href, { state }));
   }
 

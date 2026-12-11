@@ -28,7 +28,7 @@ test('listings → detail → back, carousel does not navigate, and saved favori
   fireEvent.click(screen.getByRole('link', { name: property.L_Address }));
   await screen.findByRole('heading', { name: property.L_Address });
   expect(fetchPropertyDetail).toHaveBeenCalledWith('00123', expect.any(Object));
-  expect(screen.getByText('2001')).toBeInTheDocument();
+  expect(await screen.findByText('2001')).toBeInTheDocument();
   expect(await screen.findByText('No open houses scheduled')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Open full-screen photos' }));
   expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -94,4 +94,38 @@ test('unknown routes offer a way home', () => {
   mount('/does-not-exist');
   expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
   expect(within(screen.getByRole('main')).getByRole('link')).toHaveAttribute('href', '/');
+});
+
+test('a listing opened from Saved shows what was saved, waits for the rest, and reports a failed load', async () => {
+  const snapshot = { L_ListingID: '00123', L_Address: '123 Garden Lane', L_SystemPrice: 850000, L_Photos: property.L_Photos };
+  localStorage.setItem(FAVORITES_KEY, JSON.stringify([snapshot]));
+  let settle;
+  fetchPropertyDetail.mockReturnValue(new Promise((resolve, reject) => { settle = { resolve, reject }; }));
+  mount('/favorites');
+  fireEvent.click(screen.getByRole('link', { name: '123 Garden Lane' }));
+  expect(await screen.findByRole('heading', { name: '123 Garden Lane', level: 1 })).toBeInTheDocument();
+  expect(screen.getByText('$850,000')).toBeInTheDocument();
+  expect(screen.getByText('Loading the rest of this listing…')).toBeInTheDocument();
+  // Nothing is claimed about fields the saved copy never had.
+  expect(screen.queryByText('No description available.')).not.toBeInTheDocument();
+  expect(screen.queryByText('Location unavailable.')).not.toBeInTheDocument();
+  await act(async () => settle.reject(new Error('Property not found')));
+  expect(screen.getByRole('heading', { name: 'Unable to load property' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: '123 Garden Lane' })).not.toBeInTheDocument();
+});
+
+test('results stay on screen when the background refresh after coming back fails', async () => {
+  const full = { ...property, L_Remarks: 'A bright home.' };
+  fetchProperties.mockResolvedValueOnce({ results: [full], total: 1 }).mockRejectedValueOnce(new Error('Service unavailable'));
+  fetchPropertyDetail.mockResolvedValue(full);
+  mount();
+  fireEvent.click(await screen.findByRole('link', { name: property.L_Address }));
+  await screen.findByRole('heading', { name: property.L_Address, level: 1 });
+  fireEvent.click(screen.getByRole('link', { name: /Back to listings/ }));
+  expect(await screen.findByRole('link', { name: property.L_Address })).toBeInTheDocument();
+  // Let the rejected refresh settle.
+  await act(async () => { await Promise.resolve(); });
+  expect(fetchProperties).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole('link', { name: property.L_Address })).toBeInTheDocument();
+  expect(screen.queryByText(/couldn’t load the listings/)).not.toBeInTheDocument();
 });

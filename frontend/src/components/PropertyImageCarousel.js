@@ -6,10 +6,14 @@ export default function PropertyImageCarousel({ photos, address }) {
   const urls = parsePhotos(photos);
   const [index, setIndex] = useState(0);
   const [failed, setFailed] = useState({});
+  const [loadedAny, setLoadedAny] = useState(false);
   // Photo URLs in the MLS export expire. A photo that fails to load drops out of the rotation,
   // so the arrows only ever lead to photos that exist; the placeholder shows when none load.
-  const usable = urls.filter(url => !failed[url]);
-  const photo = [...urls.slice(index), ...urls.slice(0, index)].find(url => !failed[url]);
+  // If the first three tries all fail and nothing has loaded, the photo host is likely down:
+  // stop there instead of requesting every photo of every card on the page.
+  const gaveUp = !loadedAny && Object.keys(failed).length >= 3;
+  const usable = gaveUp ? [] : urls.filter(url => !failed[url]);
+  const photo = [...urls.slice(index), ...urls.slice(0, index)].find(url => usable.includes(url));
   const position = usable.indexOf(photo);
   function move(event, direction) {
     event.preventDefault();
@@ -18,7 +22,7 @@ export default function PropertyImageCarousel({ photos, address }) {
   }
   return <div className="property-photo" role="group" aria-label={`Photos of ${address}`}>
     {photo
-      ? <FadeImage key={photo} src={photo} alt={`${address}, view ${position + 1}`} loading="lazy" onError={() => setFailed(current => ({ ...current, [photo]: true }))} />
+      ? <FadeImage key={photo} src={photo} alt={`${address}, view ${position + 1}`} loading="lazy" onLoad={() => setLoadedAny(true)} onError={() => setFailed(current => ({ ...current, [photo]: true }))} />
       : <div className="photo-placeholder"><span>Photo unavailable</span></div>}
     {usable.length > 1 && <>
       <button className="photo-arrow photo-previous" aria-label="Previous photo" onClick={event => move(event, -1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg></button>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import FadeImage from './FadeImage';
 import { parsePhotos } from '../utils/property';
+import { lockScroll } from '../utils/scrollLock';
 
 const CLOSE_MS = 340;
 
@@ -12,6 +13,7 @@ export default function PropertyImageGallery({ photos, address }) {
   const [closing, setClosing] = useState(false);
   const [failed, setFailed] = useState({});
   const trigger = useRef(null);
+  const gallery = useRef(null);
   const dialog = useRef(null);
   const touchStart = useRef(null);
   const stepRef = useRef(() => {});
@@ -41,9 +43,11 @@ export default function PropertyImageGallery({ photos, address }) {
 
   useEffect(() => {
     if (!open) return undefined;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const opener = trigger.current;
+    const unlock = lockScroll();
+    // Focus goes back to the control that opened the viewer: the main photo, a tile, or "See all".
+    const active = document.activeElement;
+    const main = trigger.current;
+    const opener = active instanceof HTMLElement && gallery.current?.contains(active) && !dialog.current?.contains(active) ? active : main;
     dialog.current?.querySelector('button')?.focus();
     function onKey(event) {
       if (event.key === 'Escape') { setOpen(false); setClosing(true); }
@@ -62,8 +66,8 @@ export default function PropertyImageGallery({ photos, address }) {
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
-      opener?.focus();
+      unlock();
+      (opener?.isConnected ? opener : main)?.focus();
     };
   }, [open]);
 
@@ -74,7 +78,7 @@ export default function PropertyImageGallery({ photos, address }) {
       : <div className="photo-placeholder">Photo unavailable</div>;
   }
 
-  return <section className="gallery" data-tiles={tiles.length} aria-label={`Photos of ${address}`}>
+  return <section ref={gallery} className="gallery" data-tiles={tiles.length} aria-label={`Photos of ${address}`}>
     <button ref={trigger} className="gallery-main" disabled={!urls.length} onClick={show} aria-label="Open full-screen photos">{picture(false)}</button>
     {tiles.map(url => {
       const number = urls.indexOf(url) + 1;

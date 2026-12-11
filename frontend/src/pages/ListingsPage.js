@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigationType } from 'react-router-dom';
 import { cleanFilters, fetchNaturalSearch, fetchProperties } from '../api/client';
 import PropertyFilters from '../components/PropertyFilters';
 import PropertyCard from '../components/PropertyCard';
@@ -11,6 +11,8 @@ import MlsNotice from '../components/MlsNotice';
 import useSearchMemory from '../hooks/useSearchMemory';
 import useRecentSearches from '../hooks/useRecentSearches';
 import usePageTitle from '../hooks/usePageTitle';
+import { lockScroll } from '../utils/scrollLock';
+import { routeRendered } from '../utils/transition';
 import { filterLabels, latestUpdate, numberLabel, parsePhotos, priceLabel, propertyKey, unitLabel } from '../utils/property';
 
 const ITEMS_PER_PAGE = 20;
@@ -21,7 +23,7 @@ function MapPreview({ property, onClose }) {
   const address = property.L_Address || 'Address unavailable';
   const photo = parsePhotos(property.L_Photos)[0];
   return <div className="map-preview">
-    <div className="map-preview-photo">{photo ? <FadeImage src={photo} alt="" /> : null}</div>
+    <div className="map-preview-photo">{photo ? <FadeImage key={photo} src={photo} alt="" /> : null}</div>
     <div className="map-preview-body">
       <p className="property-price">{priceLabel(property.L_SystemPrice)}</p>
       <p className="map-preview-facts">{numberLabel(property.L_Keyword2)} {unitLabel(property.L_Keyword2, 'bed')}, {numberLabel(property.LM_Dec_3)} {unitLabel(property.LM_Dec_3, 'bath')}, {numberLabel(property.LM_Int2_3)} sq ft</p>
@@ -34,6 +36,7 @@ function MapPreview({ property, onClose }) {
 export default function ListingsPage() {
   usePageTitle('Search homes');
   const memory = useSearchMemory();
+  const navigationType = useNavigationType();
   // Coming back from a listing: start from what was on screen, then refresh quietly.
   const [remembered] = useState(() => memory?.current ?? null);
   const [search, setSearch] = useState(remembered?.search ?? { filters: {}, currentPage: 1, sort: '' });
@@ -52,13 +55,23 @@ export default function ListingsPage() {
   const controller = useRef(null);
   const questionRef = useRef(question);
   useEffect(() => { questionRef.current = question; }, [question]);
+  // Results restored from memory are refreshed in the background; if that refresh fails, the
+  // results already on screen stay.
+  const quietRefresh = useRef(remembered?.state.status === 'success');
+  const heading = useRef(null);
+  const focusResults = () => heading.current?.focus({ preventScroll: true });
 
   // sort defaults to '' so changing filters (Search or Clear) resets the sort.
   function searchFor(filters, currentPage = 1, sort = '') {
     // Invalidate immediately: an old request can settle before effect cleanup runs.
     requestId.current += 1;
     controller.current?.abort();
-    if (memory) memory.current = null;
+    quietRefresh.current = false;
+    // Remember the search itself straight away, so leaving while it loads and coming back
+    // re-runs it instead of dropping the filters.
+    if (memory) memory.current = { search: { filters, currentPage, sort }, state: { status: 'loading', results: [], total: 0 }, question: questionRef.current, scrollY: 0 };
+    // A new set of results starts at the top, wherever the bar was used from.
+    window.scrollTo(0, 0);
     setSelectedKey(null);
     setState({ status: 'loading', results: [], total: 0 });
     setSearch({ filters, currentPage, sort });
@@ -92,12 +105,21 @@ export default function ListingsPage() {
   function applyFilters(filters, sort = '') {
     askController.current?.abort();
     setAsking({ status: 'idle' });
+    setQuestion('');
+    questionRef.current = '';
     searchFor(filters, 1, sort);
+  }
+  // Opening the drawer means the visitor is filtering by hand: a description still being read
+  // must not land later and replace what they are typing.
+  function stopAsking() {
+    askController.current?.abort();
+    setAsking(current => (current.status === 'loading' ? { status: 'idle' } : current));
   }
   function removeFilter(key) {
     const { [key]: _removed, ...rest } = search.filters;
     setFilterVersion(version => version + 1);
     applyFilters(rest, search.sort);
+    focusResults();
   }
   useEffect(() => () => askController.current?.abort(), []);
 
@@ -116,13 +138,15 @@ export default function ListingsPage() {
             setSearch({ ...search, currentPage: lastPage });
             return;
           }
+          quietRefresh.current = false;
           const next = { status: 'success', results: data.results, total: data.total };
-          if (memory) memory.current = { search, state: next, question: questionRef.current };
+          if (memory) memory.current = { search, state: next, question: questionRef.current, scrollY: memory.current?.scrollY ?? 0 };
           setState(next);
         }
       })
       .catch(error => {
         if (!abort.signal.aborted && id === requestId.current) {
+          if (quietRefresh.current) { quietRefresh.current = false; return; }
           setState({ status: 'error', results: [], total: 0, error: error.message });
         }
       });
@@ -135,19 +159,39 @@ export default function ListingsPage() {
   useEffect(() => {
     if (!mapOpen) return undefined;
     barWrap.current?.scrollIntoView?.();
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    // A short page cannot scroll the bar to the top, so the map starts wherever the bar ends.
+    const bar = barWrap.current;
+    if (bar) bar.parentElement.style.setProperty('--map-top', `${Math.max(0, Math.round(bar.getBoundingClientRect().bottom))}px`);
+    const unlock = lockScroll();
     const wide = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 900px)') : null;
     const close = () => { if (wide.matches) setMapOpen(false); };
     wide?.addEventListener?.('change', close);
-    return () => { document.body.style.overflow = previousOverflow; wide?.removeEventListener?.('change', close); };
+    return () => { unlock(); wide?.removeEventListener?.('change', close); };
   }, [mapOpen]);
 
-  // Returning to remembered results also returns to where the visitor had scrolled.
+  // A pin's card is scrolled into view when the pin is chosen.
+  useEffect(() => {
+    if (selectedKey === null) return;
+    document.querySelector('.property-card.is-highlighted')?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedKey]);
+
+  // Going back to remembered results also returns to where the visitor had scrolled. The position
+  // is tracked while the page is up, because by the time it unmounts the browser may already
+  // have moved the scroll for the next page.
+  const lastScroll = useRef(0);
+  useEffect(() => {
+    const onScroll = () => { lastScroll.current = window.scrollY; };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   useLayoutEffect(() => {
-    if (remembered?.scrollY) document.documentElement.scrollTop = remembered.scrollY;
-    return () => { if (memory?.current) memory.current.scrollY = window.scrollY; };
-  }, [memory, remembered]);
+    if (navigationType === 'POP' && remembered?.scrollY) {
+      document.documentElement.scrollTop = remembered.scrollY;
+      lastScroll.current = remembered.scrollY;
+    }
+    routeRendered();
+    return () => { if (memory?.current) memory.current.scrollY = lastScroll.current; };
+  }, [memory, remembered, navigationType]);
 
   const selected = useMemo(() => state.results.find(property => propertyKey(property) === selectedKey) ?? null, [state.results, selectedKey]);
   const updated = useMemo(() => latestUpdate(state.results), [state.results]);
@@ -169,14 +213,14 @@ export default function ListingsPage() {
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg><span>Search</span>
             </button>
           </form>
-          <PropertyFilters key={filterVersion} initialFilters={search.filters} onSearch={filters => applyFilters(filters)} onClear={() => { setQuestion(''); applyFilters({}); }} />
+          <PropertyFilters key={filterVersion} initialFilters={search.filters} onOpen={stopAsking} onSearch={filters => applyFilters(filters)} onClear={() => applyFilters({})} />
         </div>
         <div className={`search-split${mapOpen ? ' is-map-open' : ''}`}>
           <section id="listings" className="listings search-list" aria-labelledby="listings-title" aria-busy={state.status === 'loading'}>
             {asking.status === 'error' && <p className="ask-message" role="alert">Describing a home isn’t working right now: {asking.message} You can still use Filters.</p>}
             {asking.status === 'note' && <p className="ask-message" role="note">{asking.message}</p>}
             <div className="results-heading">
-              <div><h2 id="listings-title">{filtered ? 'Homes matching your search' : 'Homes for sale'}</h2>
+              <div><h2 id="listings-title" ref={heading} tabIndex={-1}>{filtered ? 'Homes matching your search' : 'Homes for sale'}</h2>
                 <p role="status">{asking.status === 'loading' ? 'Reading your description…' : state.status === 'success' ? `Showing ${state.total ? ((search.currentPage - 1) * ITEMS_PER_PAGE + 1).toLocaleString('en-US') : 0}-${((search.currentPage - 1) * ITEMS_PER_PAGE + state.results.length).toLocaleString('en-US')} of ${state.total.toLocaleString('en-US')} properties` : state.status === 'loading' ? 'Loading properties…' : 'Search unavailable'}</p></div>
               <SortControls value={search.sort} onChange={sort => searchFor(search.filters, 1, sort)} />
             </div>
@@ -194,7 +238,7 @@ export default function ListingsPage() {
               : <div className="empty-state"><h3>No properties found.</h3><p>Try a different city or a wider price range.</p></div>)}
             {state.status === 'success' && <Pagination currentPage={search.currentPage} totalPages={Math.ceil(state.total / ITEMS_PER_PAGE)} onPageChange={page => {
               searchFor(search.filters, page, search.sort);
-              window.scrollTo(0, 0);
+              focusResults();
             }} />}
             <MlsNotice updated={updated} />
           </section>
